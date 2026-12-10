@@ -7,6 +7,7 @@ import {
   releaseIndex,
   releasePath,
 } from './releases'
+import { imageLines, linePicture } from './release-media'
 
 const file = (version: string, date = '2026-11-04', body = '### Added\n- A thing') =>
   `---\nversion: ${version}\ndate: ${date}\n---\n${body}\n`
@@ -23,6 +24,11 @@ describe('parseRelease', () => {
   it('accepts CRLF, a BOM and quoted values', () => {
     const raw = '﻿---\r\nversion: "1.0.0"\r\ndate: 2026-01-02\r\n---\r\nBody\r\n'
     expect(parseRelease('1.0.0.md', raw)).toMatchObject({ version: '1.0.0', body: 'Body' })
+  })
+
+  it('accepts picture and clip lines under a bullet', () => {
+    const body = '### Added\n- Harpoon\n  ![Harpoon](https://voidmech.com/media/h-1a2b3c4d.jpg)\n- Blast\n  [![Blast](https://voidmech.com/media/b-1.jpg)](https://voidmech.com/media/b-2.mp4)'
+    expect(parseRelease('0.6.0.md', file('0.6.0', '2026-12-10', body))).toMatchObject({ body })
   })
 
   it.each([
@@ -92,6 +98,25 @@ describe('content/releases', () => {
       const result = parseRelease(path, raw)
       return result instanceof Error ? [`${path}: ${result.message}`] : []
     })
+    expect(problems).toEqual([])
+  })
+
+  // The game's release tooling uploads each picture to the site's bucket before it
+  // writes the line, so one that the site would not show is a mistake: shown as text.
+  it('every picture line in a committed release file is the site\'s own media', () => {
+    const files = import.meta.glob<string>('/content/releases/*.md', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+    const problems = Object.entries(files).flatMap(([path, raw]) =>
+      imageLines(raw).flatMap((line) => {
+        const picture = linePicture(line)
+        if (!picture) return [`${path}: ${line.src} is not the site's media`]
+        if (line.clip !== undefined && !picture.clip) return [`${path}: ${line.clip} is not the site's media`]
+        return []
+      }),
+    )
     expect(problems).toEqual([])
   })
 })

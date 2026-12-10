@@ -38,9 +38,45 @@ date: 2026-11-04
 - `version` must equal the file name, match `[0-9A-Za-z][0-9A-Za-z.+_-]*` (max 40 chars).
 - `date` is `YYYY-MM-DD`.
 - The body is a Markdown subset: headings (all shown as level 3), bullet and numbered
-  lists, paragraphs, fenced code, `` `code` ``, `**bold**`, `*italic*`, and links to
-  `http(s)` or `/paths`. Raw HTML is shown as text, not rendered.
+  lists, paragraphs, fenced code, `` `code` ``, `**bold**`, `*italic*`, links to
+  `http(s)` or `/paths`, and pictures and clips from the site's own media (below). Raw HTML
+  is shown as text, not rendered.
 - Releases are sorted by date, newest first.
+
+### Pictures and clips
+
+The game's release tooling (its `tools/shots.ps1`, D#306 and D#315) takes a shot of a change from
+a canned run, uploads it to this site's R2 bucket (`voidmech`, served at `/media/<key>`), and writes
+it into `CHANGELOG.md` as an image line indented under the change's bullet. With a clip, the
+picture links to it:
+
+```markdown
+### Added
+- A harpoon on the mining column.
+  ![A harpoon on the mining column.](https://voidmech.com/media/voidmech-0-6-0-290-harpoon-1a2b3c4d.jpg)
+- A blast that knocks rocks loose.
+  [![A blast that knocks rocks loose.](https://voidmech.com/media/voidmech-0-6-0-301-blast-5e6f7a8b.jpg)](https://voidmech.com/media/voidmech-0-6-0-301-blast-9c0d1e2f.mp4)
+```
+
+`src/lib/release-media.ts` reads these lines and `src/components/Markdown.tsx` shows them:
+
+- Only the site's own media is shown: a `/media/<key>` path, or that path on
+  `https://voidmech.com`, with a key the bucket route serves; `.jpg` or `.webp` for a picture,
+  `.mp4` or `.webm` for a clip. Any other picture shows its alt text, so the notes cannot pull in
+  outside content; a clip from elsewhere leaves just the picture.
+- The line must be the image alone. Indented under a bullet it is shown inside that bullet, at
+  16:9 with no caption (the bullet is the caption), and opens full size on a click. An image in the
+  middle of text shows its alt text.
+- A picture with a clip shows the picture first (the server renders only that). On the client
+  the clip plays over it, muted and looping, while it is on screen; visitors who prefer reduced
+  motion keep the picture and fetch the clip only if they open it. A click opens the clip with
+  controls.
+- The unit test `every picture line in a committed release file is the site's own media` fails
+  CI, and the Publish release notes workflow before its merge, on a picture the site would show
+  as text.
+
+A picture must be in the bucket before its notes are published, or the page shows a broken
+image: the game's release script uploads them before it pushes.
 
 A malformed file is skipped with a warning (it cannot break the site); the unit test
 `content/releases: every committed release file is valid` fails CI on one.
@@ -77,6 +113,10 @@ Builds deploy), then opens an issue titled `Announce VoidMech <version>`, labell
 Root-relative links in the notes (`/roadmap`) are made absolute, and both posts link the
 release page and the itch.io page. The title is `VoidMech <version> release notes`.
 
+Reddit self-posts and the itch.io devlog editor show no picture from a link, so each picture
+line becomes plain links at its indent, `[Screenshot](<url>)`, plus ` · [Clip](<url>)` when it
+has one (`linkPictures`, same rules as the site: another source leaves its alt text).
+
 ### Discord
 
 Discord, unlike the other two, takes posts from a webhook, so the workflow posts there itself,
@@ -86,6 +126,8 @@ and "Download on itch.io" links, the site's cyan, and `Released <date>` as its f
 
 - An embed's text is at most 4,096 characters, so longer notes are cut at a whole line (never
   on a heading or inside a code fence) and end with "…"; the link carries the rest. 0.2.0 is cut.
+- Pictures in the notes are links there too, as for Reddit, and the notes' first picture is the
+  embed's image.
 - Mentions are switched off (`allowed_mentions`), so `@everyone` in the notes pings no one.
 - After a successful post the issue is labelled `discord-posted` and gets a comment linking the
   message. The issue comes first and the label last, so a failed post (the job fails with

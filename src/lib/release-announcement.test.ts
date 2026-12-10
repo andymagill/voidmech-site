@@ -41,6 +41,41 @@ describe('release announcement', () => {
     )
   })
 
+  it('turns picture lines into plain links on the site, and other sources into their alt text', () => {
+    const notes = [
+      '- Harpoon',
+      '  ![Harpoon](https://voidmech.com/media/shot-1.jpg)',
+      '- Blast',
+      '  [![Blast](/media/blast-1.jpg)](/media/blast-2.mp4)',
+      '- Elsewhere',
+      '  ![Elsewhere](https://example.com/a.jpg)',
+      '```',
+      '![In code](/media/shot-1.jpg)',
+      '```',
+    ].join('\n')
+    expect(announce.linkPictures(notes, SITE)).toBe(
+      [
+        '- Harpoon',
+        `  [Screenshot](${SITE}/media/shot-1.jpg)`,
+        '- Blast',
+        `  [Screenshot](${SITE}/media/blast-1.jpg) · [Clip](${SITE}/media/blast-2.mp4)`,
+        '- Elsewhere',
+        '  Elsewhere',
+        '```',
+        '![In code](/media/shot-1.jpg)',
+        '```',
+      ].join('\n'),
+    )
+    expect(announce.firstPicture(notes, SITE)).toBe(`${SITE}/media/shot-1.jpg`)
+    expect(announce.firstPicture('- No pictures', SITE)).toBeNull()
+
+    const pictured = { ...release, body: '- Harpoon\n  ![Harpoon](https://voidmech.com/media/shot-1.jpg)' }
+    const a = announce.buildAnnouncement(pictured, { site: SITE, itch: ITCH })
+    expect(a.redditBody).toContain(`- Harpoon\n  [Screenshot](${SITE}/media/shot-1.jpg)`)
+    expect(a.itchBody).toContain(`[Screenshot](${SITE}/media/shot-1.jpg)`)
+    expect(a.redditBody).not.toContain('![')
+  })
+
   it('prefills a Reddit text post with the title, notes and links', () => {
     const a = announce.buildAnnouncement(release, { site: `${SITE}/`, itch: ITCH, subreddit: 'r/VoidMech' })
     expect(a.title).toBe('VoidMech 0.4.2-alpha release notes')

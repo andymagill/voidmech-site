@@ -2,8 +2,9 @@
 /**
  * Writes the Discord webhook payload that .github/workflows/announce-release.yml
  * posts when a new release lands in content/releases/: one embed with the
- * version, the notes (cut at a whole line to fit Discord's limits) and links to
- * the release page and itch.io. Mentions are switched off, so an "@everyone"
+ * version, the notes (cut at a whole line to fit Discord's limits, pictures as
+ * links) and links to the release page and itch.io, with the notes' first
+ * picture as the embed's image. Mentions are switched off, so an "@everyone"
  * in the notes is only text. Shares its parsing with release-announcement.mjs
  * and imports nothing from src/. See docs/integrations/release-notes.md.
  *
@@ -13,7 +14,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { absolutizeLinks, parseReleaseFile, releaseUrl } from './release-announcement.mjs'
+import { absolutizeLinks, firstPicture, linkPictures, parseReleaseFile, releaseUrl } from './release-announcement.mjs'
 
 /** Discord's limit on an embed description, in characters. */
 export const MAX_DESCRIPTION = 4096
@@ -61,7 +62,8 @@ export function buildDiscordPayload(release, { site, itch }) {
   itch = httpsUrl(itch, 'itch')
   const pageUrl = releaseUrl(site, release.version)
   const links = `\n\n**[Read the full notes](${pageUrl})** · [Download on itch.io](${itch})`
-  const { text } = fitNotes(absolutizeLinks(release.body, site), MAX_DESCRIPTION - links.length)
+  const { text } = fitNotes(absolutizeLinks(linkPictures(release.body, site), site), MAX_DESCRIPTION - links.length)
+  const picture = firstPicture(release.body, site)
 
   return {
     allowed_mentions: { parse: [] },
@@ -71,6 +73,7 @@ export function buildDiscordPayload(release, { site, itch }) {
         url: pageUrl,
         description: text + links,
         color: EMBED_COLOR,
+        ...(picture ? { image: { url: picture } } : {}),
         footer: { text: `Released ${release.date}` },
       },
     ],

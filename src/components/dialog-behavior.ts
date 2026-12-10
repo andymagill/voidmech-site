@@ -38,7 +38,7 @@ export function useScrollLock(active: boolean) {
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
-  'textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
+  'textarea:not([disabled]), iframe, video[controls], [tabindex]:not([tabindex="-1"])'
 
 /** Open traps, innermost last. Only the innermost handles keys, so Escape closes one overlay at a time. */
 const trapStack: symbol[] = []
