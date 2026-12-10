@@ -16,11 +16,17 @@ import {
  * docs/integrations/usage-stats.md; the summary's parser is
  * src/lib/usage-summary.ts.
  *
- * One request is a batch: the install ids to forget, then session summaries.
- * Forgets are applied before sessions, all in one `D1.batch` (one round trip,
- * one transaction, in order), so a resent summary can never bring back rows a
- * forget deleted. Each item gets its own outcome; one bad summary does not
+ * One request is a batch: the install ids to forget, then one install's
+ * session summaries. Each item gets its own outcome; one bad summary does not
  * fail the others.
+ *
+ * Writes are kept to the minimum, because D1's free plan allows 100,000 rows
+ * written a day for the whole site: a request writes **one row** however many
+ * sessions it stores (migrations/0003_usage_batches.sql), plus one per row a
+ * forget deletes. Duplicates and the daily cap are worked out from one read of
+ * the install's recent rows. The forgets' deletes and the insert go in one
+ * `D1.batch`, forgets first, so a resent summary can never bring back rows a
+ * forget deleted.
  *
  * Nothing here logs a body or an id, and the IP is never stored: the database
  * holds only `install_hash = HMAC(USAGE_SALT, install_id)`.
@@ -32,8 +38,11 @@ const MAX_BYTES = 128 * 1024
 export const MAX_FORGETS = 4
 export const MAX_SESSIONS = 10
 
-/** Sessions stored per install hash per UTC day (by arrival); the rest are `capped`. */
+/** Sessions stored per install per UTC day (by arrival); the rest are `capped`. */
 export const DAILY_SESSION_CAP = 50
+
+/** A session already stored in this window is a `duplicate`. The game drops a queued summary after 7 days. */
+export const DUPLICATE_WINDOW_MS = 8 * 24 * 60 * 60 * 1000
 
 export type SessionStatus = 'stored' | 'duplicate' | 'invalid' | 'capped' | 'forgotten'
 
@@ -57,17 +66,33 @@ function list(value: unknown, field: string, max: number): unknown[] {
   return value
 }
 
-const INSERT_SESSION = `INSERT INTO usage_sessions
-  (install_hash, session_id, schema, version, unknown_version, build, platform, os, gpu,
-   cpu_cores, ram_gb, screen, ui_scale, started, duration_s, payload_json, created_at)
-SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17
-WHERE (SELECT COUNT(*) FROM usage_sessions WHERE install_hash = ?1 AND created_at >= ?18) < ?19
-ON CONFLICT(install_hash, session_id) DO NOTHING`
+/** A session as stored in `sessions_json`: the contract's member names, without the install id. */
+function storedSession(session: UsageSession) {
+  return {
+    session_id: session.sessionId,
+    schema: session.schema,
+    version: session.version,
+    unknown_version: session.unknownVersion ? 1 : 0,
+    build: session.build,
+    platform: session.platform,
+    os: session.os,
+    gpu: session.gpu,
+    cpu_cores: session.cpuCores,
+    ram_gb: session.ramGb,
+    screen: session.screen,
+    ui_scale: session.uiScale,
+    started: session.started,
+    duration_s: session.durationS,
+    ...session.payload,
+  }
+}
 
-/** After an insert that changed nothing, a row here means `duplicate` and none means `capped`. */
-const SESSION_EXISTS = 'SELECT 1 AS found FROM usage_sessions WHERE install_hash = ?1 AND session_id = ?2'
+type StoredSession = ReturnType<typeof storedSession>
 
-const FORGET_INSTALL = 'DELETE FROM usage_sessions WHERE install_hash = ?1'
+const RECENT_BATCHES =
+  'SELECT received_at, sessions_json FROM usage_batches WHERE install_hash = ?1 AND received_at >= ?2'
+const INSERT_BATCH = 'INSERT INTO usage_batches (install_hash, received_at, sessions_json) VALUES (?1, ?2, ?3)'
+const FORGET_INSTALL = 'DELETE FROM usage_batches WHERE install_hash = ?1'
 
 export const usage = defineEndpoint<UsageBatch>({
   name: 'usage',
@@ -98,73 +123,74 @@ export const usage = defineEndpoint<UsageBatch>({
       throw new ApiError(500, 'Usage stats are temporarily unavailable')
     }
 
-    const hashes = new Map<string, Promise<string>>()
-    const hashOf = (installId: string) => {
-      if (!hashes.has(installId)) hashes.set(installId, hmacHex(salt, installId))
-      return hashes.get(installId)!
-    }
-
     const forgotten = new Set(batch.forgets.filter((id): id is string => id !== null))
-    const statements: D1PreparedStatement[] = []
-    for (const installId of forgotten) {
-      statements.push(db.prepare(FORGET_INSTALL).bind(await hashOf(installId)))
-    }
+    // The batch's install is its first session that is not forgotten.
+    const installId = batch.sessions
+      .map((item) => ('session' in item ? item.session.installId : null))
+      .find((id) => id !== null && !forgotten.has(id))
 
-    const createdAt = ctx.now.toISOString()
-    const dayStart = `${createdAt.slice(0, 10)}T00:00:00.000Z`
-
-    // Each stored candidate's index into `statements`: its insert, then its existence check.
     const outcomes: SessionOutcome[] = []
-    const pending: Array<{ outcome: SessionOutcome; at: number }> = []
+    const candidates: Array<{ session: UsageSession; outcome: SessionOutcome }> = []
     for (const item of batch.sessions) {
       if ('invalid' in item) {
         outcomes.push({ session_id: item.sessionId, status: 'invalid', error: item.invalid })
         continue
       }
-
       const { session } = item
       const outcome: SessionOutcome = { session_id: session.sessionId, status: 'forgotten' }
+      if (!forgotten.has(session.installId) && session.installId !== installId) {
+        outcome.status = 'invalid'
+        outcome.error = 'every session in a batch must have the same install_id'
+      } else if (!forgotten.has(session.installId)) {
+        candidates.push({ session, outcome })
+      }
       outcomes.push(outcome)
-      if (forgotten.has(session.installId)) continue
-
-      const installHash = await hashOf(session.installId)
-      pending.push({ outcome, at: statements.length })
-      statements.push(
-        db
-          .prepare(INSERT_SESSION)
-          .bind(
-            installHash,
-            session.sessionId,
-            session.schema,
-            session.version,
-            session.unknownVersion ? 1 : 0,
-            session.build,
-            session.platform,
-            session.os,
-            session.gpu,
-            session.cpuCores,
-            session.ramGb,
-            session.screen,
-            session.uiScale,
-            session.started,
-            session.durationS,
-            JSON.stringify(session.payload),
-            createdAt,
-            dayStart,
-            DAILY_SESSION_CAP,
-          ),
-        db.prepare(SESSION_EXISTS).bind(installHash, session.sessionId),
-      )
     }
 
-    if (statements.length > 0) {
-      const results = await db.batch(statements)
-      for (const { outcome, at } of pending) {
-        const inserted = (results[at].meta.changes ?? 0) > 0
-        const exists = (results[at + 1].results?.length ?? 0) > 0
-        outcome.status = inserted ? 'stored' : exists ? 'duplicate' : 'capped'
+    const statements: D1PreparedStatement[] = []
+    for (const id of forgotten) {
+      statements.push(db.prepare(FORGET_INSTALL).bind(await hmacHex(salt, id)))
+    }
+
+    if (installId && candidates.length > 0) {
+      const installHash = await hmacHex(salt, installId)
+      const receivedAt = ctx.now.toISOString()
+      const dayStart = `${receivedAt.slice(0, 10)}T00:00:00.000Z`
+      const since = new Date(ctx.now.getTime() - DUPLICATE_WINDOW_MS).toISOString()
+
+      const { results } = await db
+        .prepare(RECENT_BATCHES)
+        .bind(installHash, since)
+        .all<{ received_at: string; sessions_json: string }>()
+
+      const seen = new Set<string>()
+      let today = 0
+      for (const row of results ?? []) {
+        const sessions = JSON.parse(row.sessions_json) as StoredSession[]
+        for (const session of sessions) seen.add(session.session_id)
+        if (row.received_at >= dayStart) today += sessions.length
+      }
+
+      const stored: StoredSession[] = []
+      for (const { session, outcome } of candidates) {
+        if (seen.has(session.sessionId)) {
+          outcome.status = 'duplicate'
+        } else if (today >= DAILY_SESSION_CAP) {
+          outcome.status = 'capped'
+        } else {
+          outcome.status = 'stored'
+          seen.add(session.sessionId)
+          today++
+          stored.push(storedSession(session))
+        }
+      }
+
+      if (stored.length > 0) {
+        statements.push(db.prepare(INSERT_BATCH).bind(installHash, receivedAt, JSON.stringify(stored)))
       }
     }
+
+    if (statements.length > 0) await db.batch(statements)
 
     return json({ forgets: batch.forgets.map(() => 'done'), sessions: outcomes }, 200)
   },

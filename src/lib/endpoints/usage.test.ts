@@ -54,6 +54,16 @@ const statuses = (data: Record<string, any>) =>
 
 const installHash = (installId: string) => hmacHex('test-usage-salt', installId)
 
+type Db = ReturnType<typeof sqliteDb>
+
+/** Every stored session, from every row. */
+const storedSessions = (store: Db) =>
+  store
+    .query<{ sessions_json: string }>('SELECT sessions_json FROM usage_batches')
+    .flatMap((row) => JSON.parse(row.sessions_json) as Array<Record<string, any>>)
+
+const rowCount = (store: Db) => store.query('SELECT install_hash FROM usage_batches').length
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
@@ -65,51 +75,60 @@ afterEach(() => {
 })
 
 describe('usage: storing', () => {
-  it("stores the contract's example as one row, with the install id only as its HMAC", async () => {
+  it("stores the contract's example in one row, with the install id only as its HMAC", async () => {
     const store = sqliteDb()
     const { response, data } = await send(batch([summary()]), { store })
 
     expect(response.status).toBe(200)
     expect(data).toEqual({ forgets: [], sessions: [{ session_id: SESSION_ID, status: 'stored' }] })
 
-    const rows = store.query('SELECT * FROM usage_sessions')
+    const rows = store.query<{ install_hash: string; received_at: string; sessions_json: string }>(
+      'SELECT * FROM usage_batches',
+    )
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({
-      install_hash: await installHash(INSTALL_ID),
-      session_id: SESSION_ID,
-      schema: 1,
-      version: '0.5.0',
-      unknown_version: 0,
-      build: 'abc1234',
-      platform: 'windows',
-      os: 'Windows 11 10.0.26100',
-      gpu: 'NVIDIA GeForce RTX 3060',
-      cpu_cores: 8,
-      ram_gb: 16,
-      screen: '1920x1080',
-      ui_scale: 1,
-      started: '2026-12-10T14:00:00.000Z',
-      duration_s: 3600,
-      created_at: NOW,
-    })
-    expect(JSON.parse(rows[0].payload_json as string)).toEqual({
-      modes: EXAMPLE.modes,
-      frames: EXAMPLE.frames,
-      loads: EXAMPLE.loads,
-      use: EXAMPLE.use,
-      blocks: EXAMPLE.blocks,
-      outcomes: EXAMPLE.outcomes,
-    })
+    expect(rows[0]).toMatchObject({ install_hash: await installHash(INSTALL_ID), received_at: NOW })
+    expect(JSON.parse(rows[0].sessions_json)).toEqual([
+      {
+        session_id: SESSION_ID,
+        schema: 1,
+        version: '0.5.0',
+        unknown_version: 0,
+        build: 'abc1234',
+        platform: 'windows',
+        os: 'Windows 11 10.0.26100',
+        gpu: 'NVIDIA GeForce RTX 3060',
+        cpu_cores: 8,
+        ram_gb: 16,
+        screen: '1920x1080',
+        ui_scale: 1,
+        started: '2026-12-10T14:00:00.000Z',
+        duration_s: 3600,
+        modes: EXAMPLE.modes,
+        frames: EXAMPLE.frames,
+        loads: EXAMPLE.loads,
+        use: EXAMPLE.use,
+        blocks: EXAMPLE.blocks,
+        outcomes: EXAMPLE.outcomes,
+      },
+    ])
     expect(JSON.stringify(rows)).not.toContain(INSTALL_ID)
   })
 
-  it('answers a resend as duplicate and stores nothing more', async () => {
+  it('answers a resend as duplicate and writes nothing', async () => {
     const store = sqliteDb()
     await send(batch([summary()]), { store })
-    const { data } = await send(batch([summary()]), { store })
+    vi.setSystemTime(new Date('2026-12-11T09:00:00.000Z'))
+    const { data } = await send(batch([summary({ started: '2026-12-11T08:00:00Z' })]), { store })
 
     expect(statuses(data)).toEqual(['duplicate'])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(1)
+    expect(rowCount(store)).toBe(1)
+  })
+
+  it('answers a session repeated inside one batch as duplicate', async () => {
+    const store = sqliteDb()
+    const { data } = await send(batch([summary(), summary()]), { store })
+    expect(statuses(data)).toEqual(['stored', 'duplicate'])
+    expect(storedSessions(store)).toHaveLength(1)
   })
 
   it('flags a version with no release file as unknown_version, but stores it', async () => {
@@ -117,7 +136,7 @@ describe('usage: storing', () => {
     const { data } = await send(batch([summary({ version: '0.7.0-3-gabc1234' })]), { store })
 
     expect(statuses(data)).toEqual(['stored'])
-    expect(store.query('SELECT unknown_version FROM usage_sessions')).toEqual([{ unknown_version: 1 }])
+    expect(storedSessions(store)[0].unknown_version).toBe(1)
   })
 
   it('accepts an empty batch, and one with no lists at all', async () => {
@@ -125,13 +144,29 @@ describe('usage: storing', () => {
     expect((await send({ schema: 1 })).data).toEqual({ forgets: [], sessions: [] })
   })
 
-  it('stores up to ten sessions from one batch', async () => {
+  it('stores a full batch of ten sessions as one row written', async () => {
     const store = sqliteDb()
     const sessions = Array.from({ length: MAX_SESSIONS }, (_, n) => summary({}, n))
     const { data } = await send(batch(sessions), { store })
 
     expect(statuses(data)).toEqual(Array(MAX_SESSIONS).fill('stored'))
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(MAX_SESSIONS)
+    expect(rowCount(store)).toBe(1)
+    expect(storedSessions(store)).toHaveLength(MAX_SESSIONS)
+  })
+
+  it('writes nothing when no session is stored', async () => {
+    const { db, statements } = fakeDb({ respond: () => ({ rows: [] }) })
+    await send(batch([summary({ duration_s: 30 * 3600 })]), { store: { db } })
+    expect(statements).toHaveLength(0)
+  })
+
+  it('takes one install per batch: a session of another install is invalid', async () => {
+    const store = sqliteDb()
+    const { data } = await send(batch([summary({}, 1), summary({ install_id: OTHER_INSTALL }, 2)]), { store })
+
+    expect(statuses(data)).toEqual(['stored', 'invalid'])
+    expect(data.sessions[1].error).toBe('every session in a batch must have the same install_id')
+    expect(rowCount(store)).toBe(1)
   })
 })
 
@@ -150,7 +185,7 @@ describe('usage: one bad summary', () => {
       status: 'invalid',
       error: 'duration_s is over 24 hours',
     })
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(2)
+    expect(storedSessions(store)).toHaveLength(2)
   })
 
   it('refuses a map key outside the pattern', async () => {
@@ -166,7 +201,7 @@ describe('usage: one bad summary', () => {
     const store = sqliteDb()
     const { data } = await send(batch([summary(overrides)]), { store })
     expect(statuses(data)).toEqual(['invalid'])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('answers an invalid item that has no usable session id with a null id', async () => {
@@ -195,15 +230,14 @@ describe('usage: one bad summary', () => {
       { store },
     )
 
-    const [row] = store.query('SELECT * FROM usage_sessions')
-    const stored = JSON.stringify(row)
+    const stored = JSON.stringify(store.query('SELECT * FROM usage_batches'))
     for (const leaked of ['Ada', '203.0.113.7', 'chat_log', 'C:/Users', 'player_name']) {
       expect(stored).not.toContain(leaked)
     }
-    expect(row).toMatchObject({ cpu_cores: 1024, ram_gb: 8, ui_scale: 8 })
-    const payload = JSON.parse(row.payload_json as string)
-    expect(payload.use.launch).toBe(1_000_000_000)
-    expect(payload.loads.world).toEqual({ count: 1, total_ms: 100, max_ms: 100 })
+    const [session] = storedSessions(store)
+    expect(session).toMatchObject({ cpu_cores: 1024, ram_gb: 8, ui_scale: 8 })
+    expect(session.use.launch).toBe(1_000_000_000)
+    expect(session.loads.world).toEqual({ count: 1, total_ms: 100, max_ms: 100 })
   })
 })
 
@@ -219,7 +253,7 @@ describe('usage: the batch', () => {
     const store = sqliteDb()
     const { response } = await send(body, { store })
     expect(response.status).toBe(400)
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('rejects non-JSON, invalid JSON and bodies over 128 KB', async () => {
@@ -233,12 +267,15 @@ describe('usage: the batch', () => {
 describe('usage: forgets', () => {
   it("deletes every row of the install's hash, and only those", async () => {
     const store = sqliteDb()
-    await send(batch([summary({}, 1), summary({}, 2), summary({ install_id: OTHER_INSTALL }, 3)]), { store })
+    await send(batch([summary({}, 1)]), { store })
+    vi.setSystemTime(new Date('2026-12-10T16:00:00.000Z'))
+    await send(batch([summary({}, 2)]), { store })
+    await send(batch([summary({ install_id: OTHER_INSTALL }, 3)]), { store })
 
     const { data } = await send(batch([], [INSTALL_ID]), { store })
 
     expect(data).toEqual({ forgets: ['done'], sessions: [] })
-    expect(store.query('SELECT install_hash FROM usage_sessions')).toEqual([
+    expect(store.query('SELECT install_hash FROM usage_batches')).toEqual([
       { install_hash: await installHash(OTHER_INSTALL) },
     ])
   })
@@ -247,7 +284,8 @@ describe('usage: forgets', () => {
     const { db, statements } = fakeDb({ respond: () => ({ rows: [] }) })
     await send({ schema: 1, sessions: [summary({ install_id: OTHER_INSTALL })], forgets: [INSTALL_ID] }, { store: { db } })
 
-    expect(statements.map((statement) => statement.sql.trim().split(/\s/)[0])).toEqual(['DELETE', 'INSERT', 'SELECT'])
+    // The read of recent rows comes first; then the one batch, deletes before the insert.
+    expect(statements.map((statement) => statement.sql.trim().split(/\s/)[0])).toEqual(['SELECT', 'DELETE', 'INSERT'])
   })
 
   it('leaves no row for a summary of an install the same batch forgets', async () => {
@@ -258,14 +296,14 @@ describe('usage: forgets', () => {
 
     expect(data.forgets).toEqual(['done'])
     expect(statuses(data)).toEqual(['forgotten', 'forgotten'])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('matches an install id whatever its case', async () => {
     const store = sqliteDb()
     await send(batch([summary()]), { store })
     await send(batch([], [INSTALL_ID.toUpperCase()]), { store })
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('answers a forget that is not a UUID as done without a write: nothing can be stored under it', async () => {
@@ -279,17 +317,12 @@ describe('usage: forgets', () => {
 })
 
 describe('usage: the per-install daily cap', () => {
-  /** Stores `count` sessions for `installId` directly, as if they arrived at `createdAt`. */
-  async function seed(store: ReturnType<typeof sqliteDb>, installId: string, count: number, createdAt = NOW) {
-    const hash = await installHash(installId)
-    for (let n = 0; n < count; n++) {
-      store.sqlite
-        .prepare(
-          `INSERT INTO usage_sessions (install_hash, session_id, schema, version, platform, started, duration_s, created_at)
-           VALUES (?, ?, 1, '0.5.0', 'windows', '2026-12-10T14:00:00.000Z', 60, ?)`,
-        )
-        .run(hash, `seed-${createdAt}-${n}`, createdAt)
-    }
+  /** Stores a row of `count` sessions for `installId` directly, as if it arrived at `receivedAt`. */
+  async function seed(store: Db, installId: string, count: number, receivedAt = '2026-12-10T01:00:00.000Z') {
+    const sessions = Array.from({ length: count }, (_, n) => ({ session_id: `seed-${receivedAt}-${n}` }))
+    store.sqlite
+      .prepare('INSERT INTO usage_batches (install_hash, received_at, sessions_json) VALUES (?, ?, ?)')
+      .run(await installHash(installId), receivedAt, JSON.stringify(sessions))
   }
 
   it(`stores ${DAILY_SESSION_CAP} sessions an install a day and marks the rest capped`, async () => {
@@ -299,7 +332,7 @@ describe('usage: the per-install daily cap', () => {
     const { data } = await send(batch([1, 2, 3, 4].map((n) => summary({}, n))), { store })
 
     expect(statuses(data)).toEqual(['stored', 'stored', 'capped', 'capped'])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(DAILY_SESSION_CAP)
+    expect(storedSessions(store)).toHaveLength(DAILY_SESSION_CAP)
   })
 
   it('answers a resend of a stored session as duplicate even at the cap', async () => {
@@ -331,7 +364,7 @@ describe('usage: abuse limits', () => {
 
     expect(response.status).toBe(401)
     expect(global.keys).toEqual([])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('applies the per-IP game limit', async () => {
@@ -350,7 +383,7 @@ describe('usage: abuse limits', () => {
     expect(limited.response.status).toBe(429)
     expect(limited.response.headers.get('retry-after')).toBe('60')
     expect(global.keys).toEqual(['usage', 'usage'])
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(1)
+    expect(rowCount(store)).toBe(1)
   })
 
   it('fails closed if the global limiter binding is missing', async () => {
@@ -369,7 +402,7 @@ describe('usage: abuse limits', () => {
       store,
     })
     expect(response.status).toBe(500)
-    expect(store.query('SELECT id FROM usage_sessions')).toHaveLength(0)
+    expect(rowCount(store)).toBe(0)
   })
 
   it('returns a generic 500 when D1 fails, and logs no body', async () => {
