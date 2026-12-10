@@ -58,7 +58,7 @@ function App() {
 
       <section className="mt-10">
         <SectionHeading
-          eyebrow="Mission intel"
+          eyebrow="How it plays"
           title="Core systems"
           action={<a href="#feedback" className="nav-link">Signal feedback</a>}
         />
