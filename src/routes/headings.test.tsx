@@ -12,7 +12,7 @@ import {
 import Header from '#/components/Header'
 import { installTurnstile } from '#/test/turnstile'
 import type { Poll } from '#/content/polls'
-import { mechanics } from '#/content/site-content'
+import { hangarShips, mechanics } from '#/content/site-content'
 import type { Release } from '#/lib/releases'
 import { Route as IndexRoute } from './index'
 import { Route as RoadmapRoute } from './roadmap'
@@ -303,7 +303,7 @@ describe('heading outline', () => {
       ].join('\n'),
     }
 
-    it('leads with the videos, then screenshots, then release pictures: h1, h2 sections, h3 versions', async () => {
+    it('leads with the videos, then screenshots, template ships, then release pictures: h1, h2 sections, h3 ships and versions', async () => {
       mockReleases.list = [testRelease, picturedRelease, olderRelease]
       await renderPage('/gallery', GalleryRoute)
 
@@ -313,6 +313,8 @@ describe('heading outline', () => {
         'h1 Gallery',
         'h2 Videos',
         'h2 Screenshots',
+        'h2 Template ships',
+        ...hangarShips.map(({ name }) => `h3 ${name}`),
         'h2 From the releases',
         'h3 9.9.7-test',
       ])

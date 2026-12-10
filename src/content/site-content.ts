@@ -71,15 +71,60 @@ export type SiteHeroVideo = {
 }
 
 const siteImages = {
+  builder: {
+    src: `${publicAssetBase}/vm_editor_scout_01.png`,
+    alt: 'A small red and white ship in the build dock, with the ship stats panel listing its mass, thrust, turning, braking and power, and a warning that it has no shield.',
+    caption: 'The build dock: stats and warnings before launch',
+  },
+  catalog: {
+    src: `${publicAssetBase}/vm_ui_catalog_01.png`,
+    alt: 'The Ship Catalog: a grid of template ship cards with their block counts and mass, above a row of player-built ships.',
+    caption: 'The Ship Catalog',
+  },
+  shieldBreak: {
+    src: `${publicAssetBase}/vm_fight_04.png`,
+    alt: 'An orange and teal ship under laser fire against a bright star, its shield glowing and the HUD showing the shield almost drained.',
+    caption: 'Shield almost down under laser fire',
+  },
+  overview: {
+    src: `${publicAssetBase}/vm_overview_01.png`,
+    alt: 'Overview mode: a top-down tactical map of the asteroid belt with every ship and station bracketed, range rings, and a list of contacts down the right side.',
+    caption: 'Overview mode: the tactical map',
+  },
+  salvage: {
+    src: `${publicAssetBase}/vm_salvage_site_01.png`,
+    alt: 'A ship holding off a derelict in front of a gas giant, its salvage beam cutting blocks from the wreck.',
+    caption: 'Salvaging a derelict',
+  },
+  heavy: {
+    src: `${publicAssetBase}/vm_fight_23.png`,
+    alt: 'A long grey heavy ship burning its main engines through a dense asteroid field.',
+    caption: 'A heavy ship at full burn',
+  },
+  traffic: {
+    src: `${publicAssetBase}/vm_station_nearmiss_01.png`,
+    alt: 'Several ships crowding a busy stretch of the asteroid belt beside a gas giant.',
+    caption: 'Traffic in the belt',
+  },
+  powerShort: {
+    src: `${publicAssetBase}/vm_station_traffic_01.png`,
+    alt: 'A pink and teal ship turning through the asteroid belt, the HUD power gauge red and reading SHORT.',
+    caption: 'Pushing past the power budget',
+  },
+  hitAndDebris: {
+    src: `${publicAssetBase}/vm_fight_07.png`,
+    alt: 'An orange ship taking hits beside a large blue asteroid, sparks and smoke flying off its hull.',
+    caption: 'Taking hits in the belt',
+  },
   combatLaser: {
     src: combatLaserSrc,
-    alt: 'Laser-forward combat frame with visible projectile pressure lines.',
+    alt: 'A brown and teal ship under two laser beams beside a large asteroid, its shield flaring where they land.',
     caption: 'Ship caught in laser fire',
   },
   miningSweep: {
     src: miningSweepSrc,
-    alt: 'Mining sweep pass showing extraction flow and tactical spacing.',
-    caption: 'Mining beams on an asteroid',
+    alt: 'A small ship mining the face of a large asteroid with a green beam, dust streaming off the rock and the HUD cargo gauge filling.',
+    caption: 'Mining an asteroid',
   },
   gameplayPlanet: {
     src: gameplayPlanetSrc,
@@ -132,18 +177,25 @@ export const galleryPage = {
   eyebrow: 'Media',
   title: 'Gallery',
   intro:
-    "Gameplay clips and screenshots from the VoidMech alpha, and every picture from a release's notes, newest release first.",
+    "Gameplay clips and screenshots from the VoidMech alpha, the template ships it comes with, and every picture from a release's notes, newest release first.",
   description:
-    'Gameplay videos, screenshots and release-note pictures from VoidMech, the ship-building space-combat sandbox in alpha.',
+    'Gameplay videos, screenshots, template ships and release-note pictures from VoidMech, the ship-building space-combat sandbox in alpha.',
   videos: { eyebrow: 'Gameplay', title: 'Videos' },
   screenshots: { eyebrow: 'In game', title: 'Screenshots' },
+  ships: {
+    eyebrow: 'Hangar',
+    title: 'Template ships',
+    intro:
+      'Every world starts with a ship from the Ship Catalog. Fly a template as it is, or change it in the dock: your first edit makes a copy of your own.',
+  },
   releases: { eyebrow: 'Release notes', title: 'From the releases' },
 }
 
+/** One picture per mechanics card, in the cards' order: design, combat, world. */
 export const homeSystemGallery = [
-  siteImages.combatLaser,
-  siteImages.miningSweep,
-  siteImages.gameplayPlanet,
+  siteImages.builder,
+  siteImages.shieldBreak,
+  siteImages.overview,
 ]
 
 export const roadmapImages = [
@@ -156,29 +208,100 @@ export const homeHero = {
   eyebrow: 'Build / fly / rebuild',
   headline: 'Spaceship Building & Battle Sandbox',
   body:
-    'VoidMech is a ship-building space-combat sandbox where your block layout directly controls mass, thrust, balance, power load, and handling. Mine ore, dock to unload, and rebuild fast around what you just learned in live fights.',
+    'What you build is how it flies. Assemble a ship block by block from hull, thrusters, gyros, generators, shields and weapons, and the dock shows how it will handle before you launch. Then take it into a 40 km asteroid belt where factions are at war, and find out.',
   primaryCta: 'Download alpha',
   secondaryCta: 'Vote on the roadmap',
 }
 
 export const mechanics = [
   {
-    title: 'Build, Fight, Explore',
+    title: 'What you build is how it flies',
     kicker: 'Design',
     body:
-      'Every ship is assembled block by block, and that layout directly defines mass, thrust, balance, power load, and handling. Heavy, off-center designs fly exactly like they look.',
+      "Every ship is assembled block by block from 24 block types, and the layout alone sets its mass, thrust, turning, power and shields. Off-centre engines wobble and heavy ships turn slowly. The dock's live stats and warnings tell you how it will fly, and a test flight is one key away.",
   },
   {
-    title: 'Physics-driven space combat',
+    title: 'Damage you can feel',
     kicker: 'Combat',
     body:
-      'Weapons, recoil, shield drain, and block destruction feed back into flight performance in real time. Lose thrusters or generators mid-fight and your handling changes immediately.',
+      'Cannons, lasers, railguns, cloaks and warheads. Hits knock blocks off, and a ship that loses thrusters or generators flies differently at once. Every hit leaves a scar on the hull, wrecks break into pieces you can salvage, and a destroyed Control block explodes.',
   },
   {
-    title: 'Gather-Design-Fight',
-    kicker: 'Loop',
+    title: 'A belt that runs without you',
+    kicker: 'World',
     body:
-      'Mine asteroids for ore, dock at stations to unload, redesign your ship around what you gathered, then take it back out to fight. The loop is short, tactical, and built around fast experimentation.',
+      'The Empire and the Alliance hunt Raiders while miners, haulers and salvagers work the belt. Every faction remembers what you do to it: push one too far and its patrols hunt you on sight. Mine ore, salvage wrecks, tow with the harpoon, and come back to a world that saved itself.',
+  },
+]
+
+/** A template ship from the game's Ship Catalog, for the gallery's template ships section. */
+export type HangarShip = {
+  name: string
+  src: string
+  blocks: number
+  body: string
+}
+
+const shipThumbBase = `${publicAssetBase}/ships`
+
+/**
+ * The template ships every player starts with (`game/data/ships` in the game
+ * repo); pictures are the catalog's own 480 × 270 thumbnails.
+ */
+export const hangarShips: ReadonlyArray<HangarShip> = [
+  {
+    name: 'Dart',
+    src: `${shipThumbBase}/dart.png`,
+    blocks: 14,
+    body: 'A light, quick fighter: one engine and a laser. The Dart R trades the laser for a railgun and a cloak.',
+  },
+  {
+    name: 'Wasp',
+    src: `${shipThumbBase}/wasp.png`,
+    blocks: 45,
+    body: 'An armoured fighter with twin cannons. The Wasp S carries lasers and a shield; the Wasp R, railguns and a cloak.',
+  },
+  {
+    name: 'Bolt',
+    src: `${shipThumbBase}/bolt.png`,
+    blocks: 57,
+    body: 'An all-rounder with lasers, two mining beams and a hold. The Bolt B and Bolt C are its laser and cannon gunships.',
+  },
+  {
+    name: 'Hulk',
+    src: `${shipThumbBase}/hulk.png`,
+    blocks: 446,
+    body: 'A heavy armoured slab with cannons, lasers and six shield generators. It turns slowly and takes a beating.',
+  },
+  {
+    name: 'Miner',
+    src: `${shipThumbBase}/miner.png`,
+    blocks: 19,
+    body: 'A small mining ship: one mining beam and two cargo blocks to carry ore home.',
+  },
+  {
+    name: 'Pelican',
+    src: `${shipThumbBase}/pelican.png`,
+    blocks: 100,
+    body: 'A hauler built around 36 cargo blocks.',
+  },
+  {
+    name: 'Salvager',
+    src: `${shipThumbBase}/salvager.png`,
+    blocks: 24,
+    body: 'A salvage beam and two cargo blocks: it cuts blocks off wrecks and carries them home whole.',
+  },
+  {
+    name: 'Tug',
+    src: `${shipThumbBase}/tug.png`,
+    blocks: 27,
+    body: 'A small ship built around a harpoon, for towing wrecks and other ships, or mooring to a station.',
+  },
+  {
+    name: 'Pilgrim',
+    src: `${shipThumbBase}/pilgrim.png`,
+    blocks: 385,
+    body: 'A big unarmed prospector: three mining beams, a sensor and 21 main engines.',
   },
 ]
 
@@ -201,7 +324,22 @@ export const faq: ReadonlyArray<FaqEntry> = [
   {
     question: 'What kind of game is VoidMech?',
     answer:
-      'VoidMech is a space ship building and combat simulation game with physics-based handling, destructible block systems, and a gather-design-fight progression loop.',
+      'VoidMech is a ship-building and space-combat sandbox. You build a ship block by block in the dock, and its layout decides how it flies; then you fly it in a persistent asteroid-belt world with mining, salvage, towing and a faction war going on around you.',
+  },
+  {
+    question: 'Do my saved worlds carry over to a new build?',
+    answer:
+      'Not always. While VoidMech is in alpha, a build that changes what a world holds cannot load worlds saved by an earlier version, and its release notes say so. The game names the world it refused instead of loading it wrong.',
+  },
+  {
+    question: 'How do I record a clip?',
+    answer: [
+      [
+        "Add -- --clips=on after VoidMech.exe in a shortcut's Target and start the game from it, then press F9 at any time to save the last 30 seconds, picture and sound, as an MP4 under 20 MB. That is small enough to post on ",
+        { text: 'Discord', href: siteLinks.discord },
+        ' with a free account. Recording is off by default because it costs some frame rate.',
+      ],
+    ],
   },
   {
     question: 'Can I submit feedback or bug reports?',
@@ -233,7 +371,7 @@ export const faq: ReadonlyArray<FaqEntry> = [
   {
     question: 'Do I need a high-end PC?',
     answer:
-      'The alpha targets mainstream Windows hardware with integrated graphics. Exact requirements and optimization notes are published on the itch.io page as builds evolve.',
+      'No. The alpha is developed and played on a laptop with Intel Iris Xe integrated graphics. It needs 64-bit Windows 11 and a graphics driver with Vulkan 1.2 support.',
   },
 ]
 
@@ -275,54 +413,59 @@ export const roadmapPage = {
 
 export const roadmapMilestones = [
   {
-    status: 'Completed updates',
+    status: 'Shipped in the alpha',
     items: [
-      'Advanced builder overhaul: selection tools, copy/cut/paste, mirror planes, and major build UX upgrades.',
-      'New combat systems: railgun and cloak mechanics, stronger hostile targeting flow, respawn/repair loop, and clearer combat HUD feedback.',
-      'World and NPC ecosystem: large asteroid-belt arena, patrol/attacker/miner behaviors, docking and repair behaviors, and stronger world persistence.',
-      'Polish and presentation: UI motion, sound design, reticle visibility, control quality improvements, and title/menu presentation upgrades.',
-      'Exportable alpha build: release pipeline groundwork, externalized data, versioning, player-file handling, and integrated feedback links.',
+      'The build dock: 24 block types, mirror planes, select, copy and paste, paint, undo, live stats and warnings, and a Ship Catalog of template ships.',
+      'Flight and combat: Newtonian flight with a flight computer, cannons, lasers, railguns, cloaks and warheads, block-by-block damage, hull scars and Control block explosions.',
+      'Mining, salvage and towing: mining beams, a salvage beam, derelict sites to strip, and a harpoon on a chain that tows what it hooks.',
+      'A 40 km asteroid belt with stations, sensors and Overview mode, in worlds that save themselves.',
+      'Factions at war: the Empire, the Alliance and the Raiders, standing that remembers what you did, stations with their own stock, and NPC patrols, miners, haulers and salvagers.',
+      'Feel and sharing: camera shake, sputtering thrusters, low-poly smoke, a sound pass, and F9 clips of your last 30 seconds.',
     ],
   },
   {
-    status: 'Backlog: systems',
+    status: 'Up next',
     items: [
-      'Station economy layer with recipe-based costs, resource spending, and meaningful ore sinks.',
-      'Player-built station expansion to shape infrastructure and logistics flow.',
-      'Ship fabrication plus fleet ownership to support multi-ship progression and transfer.',
+      "A scanner block that reads a locked target's hull, shields, cargo and speed, and lets mining ships lock rocks.",
+      'Bigger builds: higher block limits and larger build volumes for ships and stations.',
+      'A cloak rework: no firing while cloaked, a delay before weapons are ready again, and cloaked ships seen up close.',
     ],
   },
   {
-    status: 'Backlog: world and fidelity',
+    status: 'Exploring',
     items: [
-      'Dock-in-place editing so players can modify their live ship in-world and resume immediately.',
-      'Expanded salvage and derelict interaction to make post-combat fields strategically valuable.',
-      'Visual fidelity passes, including localized particle lighting and additional look-pass improvements.',
+      'A station economy with recipe costs that give ore and salvage something to buy.',
+      'Ship fabrication and fleet ownership: build ships from what you gather and keep a fleet of them.',
+      'Dock-in-place editing: change your ship at a station without leaving the world.',
+      'Missions: a contract board at stations, shaped by your standing with each faction.',
+      'A photo mode in the build dock.',
     ],
   },
 ]
 
 /** Static rows; the roadmap's latest build section prepends the current build and date from the latest release. */
 export const buildDetails = [
-  { label: 'Platform', value: 'Windows (initial)' },
+  { label: 'Platform', value: 'Windows 11, 64-bit' },
+  { label: 'Graphics', value: 'Vulkan 1.2 (integrated is fine)' },
   { label: 'Distribution', value: 'itch.io' },
 ]
 
 export const knownIssues = [
-  'Some UI readouts may overlap at uncommon aspect ratios.',
-  'Rare mission restarts can desync local audio layers.',
-  'Certain high-speed turns may produce temporary camera jitter.',
+  'The installer is unsigned, so Windows SmartScreen warns the first time you run it.',
+  'A build that changes what a world holds cannot load worlds saved by an earlier version. Its release notes say so.',
+  'Clip recording (F9) is off by default and costs some frame rate while it is on.',
+  'In Windows Sandbox, and possibly other virtual or remote desktops, mouse steering in flight does nothing. The menus and the dock still work.',
 ]
 
 export const troubleshootingSteps = [
-  'Re-extract the package in a new folder.',
-  'Run as standard user first (avoid restricted install paths).',
-  'Confirm graphics drivers are up to date.',
-  'Submit a bug report with logs and hardware info.',
+  'If SmartScreen stops the installer, choose More info, then Run anyway. It installs for your user only and needs no administrator.',
+  'Update your graphics driver: the game needs Vulkan 1.2.',
+  'If a saved world will not open, check whether it was saved by an older build.',
+  'Still stuck? Send a bug report with your hardware and the end of the newest log in %APPDATA%\\VoidMech\\logs.',
 ]
 
 export const supportPrompts = {
-  bug: 'Found a mission-breaker? Send a report with location, expected behavior, and what happened instead.',
+  bug: 'Found something broken? Send a report with what you were doing, what you expected, and what happened instead.',
   feedback:
     'Tell us what felt sharp, unclear, or frustrating. Your notes directly influence patch priorities.',
   newsletter: 'Get build drops, roadmap updates, and focused playtest invites.',

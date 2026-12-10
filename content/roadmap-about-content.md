@@ -5,38 +5,44 @@
 No visible hero: the community poll is the first section. The page keeps a screen-reader-only h1, **VoidMech roadmap**.
 
 ## Community voting section
-**Title:** What players want next  
-**Body:** Community feedback is reviewed weekly and mapped into scoped work. High-impact requests are prioritized when they improve mission clarity, stability, or strategic depth.
+**Source:** `src/content/polls.ts` (option ids are stored with every vote: never change one).  
+**Question:** Vote on the next feature  
+**Description:** Community feedback is reviewed weekly and mapped into scoped work. Pick the feature you want prioritised next.
 
-**Example cards**
-- **Top voted:** Station economy layer
-- **Under review:** Ship fabrication and fleet ownership
-- **Planned:** Dock-in-place editing
+**Options**
+- **Station economy layer:** Give ore and salvage a use: blocks cost materials, so what you mine and strip decides what you can build.
+- **Ship fabrication and fleet ownership:** Build ships from what you gather and keep a fleet of them, instead of flying one ship at a time.
+- **Dock-in-place editing:** Edit the ship you are flying while docked at a station, then undock and carry on in the same world.
 
 ## Milestones
 
-### Completed updates
-- Advanced builder overhaul: selection tools, copy/cut/paste, mirror planes, and major build UX upgrades.
-- Full combat systems: railgun and cloak mechanics, stronger hostile targeting flow, respawn/repair loop, and clearer combat HUD feedback.
-- World and NPC ecosystem: large asteroid-belt arena, patrol/attacker/miner behaviors, docking and repair behaviors, and stronger world persistence.
-- Polish and presentation: UI motion, sound design, reticle visibility, control quality improvements, and title/menu presentation upgrades.
-- Exportable alpha build foundation: release pipeline groundwork, externalized data, versioning, player-file handling, and integrated feedback links.
+Shipped items follow the game's CHANGELOG.md; "Up next" follows its open `enhancement` issues and "Exploring" its `idea` issues and the poll. Keep everything player-facing.
 
-### Backlog: systems
-- Station economy layer with recipe-based costs, resource spending, and meaningful ore sinks.
-- Player-built station expansion to shape infrastructure and logistics flow.
-- Ship fabrication plus fleet ownership to support multi-ship progression and transfer.
+### Shipped in the alpha
+- The build dock: 24 block types, mirror planes, select, copy and paste, paint, undo, live stats and warnings, and a Ship Catalog of template ships.
+- Flight and combat: Newtonian flight with a flight computer, cannons, lasers, railguns, cloaks and warheads, block-by-block damage, hull scars and Control block explosions.
+- Mining, salvage and towing: mining beams, a salvage beam, derelict sites to strip, and a harpoon on a chain that tows what it hooks.
+- A 40 km asteroid belt with stations, sensors and Overview mode, in worlds that save themselves.
+- Factions at war: the Empire, the Alliance and the Raiders, standing that remembers what you did, stations with their own stock, and NPC patrols, miners, haulers and salvagers.
+- Feel and sharing: camera shake, sputtering thrusters, low-poly smoke, a sound pass, and F9 clips of your last 30 seconds.
 
-### Backlog: world and fidelity
-- Dock-in-place editing so players can modify their live ship in-world and resume immediately.
-- Expanded salvage and derelict interaction to make post-combat fields strategically valuable.
-- Visual fidelity passes, including localized particle lighting and additional look-pass improvements.
+### Up next
+- A scanner block that reads a locked target's hull, shields, cargo and speed, and lets mining ships lock rocks.
+- Bigger builds: higher block limits and larger build volumes for ships and stations.
+- A cloak rework: no firing while cloaked, a delay before weapons are ready again, and cloaked ships seen up close.
+
+### Exploring
+- A station economy with recipe costs that give ore and salvage something to buy.
+- Ship fabrication and fleet ownership: build ships from what you gather and keep a fleet of them.
+- Dock-in-place editing: change your ship at a station without leaving the world.
+- Missions: a contract board at stations, shaped by your standing with each faction.
+- A photo mode in the build dock.
 
 ## Latest build section
 
 **Eyebrow:** Alpha access  
 **Title:** Latest build  
-**Left column rows:** Current build and Updated (from the newest `content/releases` file, otherwise "See itch.io"), Platform: Windows (initial), Distribution: itch.io  
+**Left column rows:** Current build and Updated (from the newest `content/releases` file, otherwise "See itch.io"), Platform: Windows 11, 64-bit, Graphics: Vulkan 1.2 (integrated is fine), Distribution: itch.io  
 **Notice:** VoidMech is an incomplete alpha. Expect missing features, bugs, and frequent changes. Download at your own discretion.  
 **CTA:** Download on itch.io
 
@@ -64,6 +70,8 @@ A: Yes. Player reports and request clusters directly influence sequencing, espec
 ---
 
 ## About page content
+
+**Not on the site:** there is no `/about` route, and this draft predates the alpha's releases (its "What makes VoidMech different" list is pre-alpha work). Rewrite it from the homepage pack before building the page.
 
 ## Hero
 **Eyebrow:** Game profile  

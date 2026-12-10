@@ -31,7 +31,7 @@ export const SHARE_IMAGE = {
 export const HOME_TITLE = `${SITE_NAME} | Spaceship Building & Combat Sandbox`
 
 export const HOME_DESCRIPTION =
-  'VoidMech is a ship-building space-combat sandbox where your block layout controls mass, thrust, balance and handling. Mine, dock, rebuild and fight. Alpha build for Windows on itch.io.'
+  'VoidMech is a ship-building space-combat sandbox: what you build is how it flies. Build block by block, then fight, mine, salvage and tow in an asteroid belt at war. Alpha for Windows on itch.io.'
 
 /** Absolute URL for a root-relative `path`. */
 export function absoluteUrl(path: string): string {
