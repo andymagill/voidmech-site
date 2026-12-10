@@ -6,8 +6,8 @@
  * 2026) nor itch.io (no devlog API) can be posted to by a bot here, so the
  * issue carries everything a person needs to post in a minute: a Reddit submit
  * link with the title and text filled in, and an itch.io devlog draft to copy.
- * Self-contained, so it imports nothing from src/. See
- * docs/integrations/release-notes.md.
+ * Pictures in the notes become plain links (`linkPictures`). Self-contained,
+ * so it imports nothing from src/. See docs/integrations/release-notes.md.
  *
  *   node release-announcement.mjs <content/releases/<version>.md> --site <url> --itch <url>
  *        [--subreddit <name>] [--itch-devlog <url>]
@@ -49,6 +49,54 @@ export function absolutizeLinks(markdown, site) {
   return markdown.replace(/\]\((\/(?!\/)[^)\s]*)\)/g, (_all, path) => `](${site}${path})`)
 }
 
+/**
+ * A picture or clip on the site (same rule as src/lib/release-media.ts): its
+ * `/media/<key>` path, or that path on https://voidmech.com. Anything else is not shown.
+ */
+const MEDIA_URL = /^(?:https:\/\/voidmech\.com)?\/media\/([a-z0-9][a-z0-9-]*\.([a-z0-9]+))$/
+const MEDIA_TYPES = { picture: ['jpg', 'webp'], clip: ['mp4', 'webm'] }
+/** `![alt](src)` or `[![alt](src)](clip)`, alone on its line (same as src/lib/release-media.ts). */
+const IMAGE_LINE = /^(\s*)(?:!\[([^\]]*)\]\(([^)\s]+)\)|\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\))\s*$/
+
+/** The URL of a picture or clip on `site`, or null when `url` is not the site's media. */
+function mediaUrl(url, kind, site) {
+  const match = MEDIA_URL.exec(url ?? '')
+  return match && MEDIA_TYPES[kind].includes(match[2]) ? `${site}/media/${match[1]}` : null
+}
+
+/** Each image line of `markdown` (outside code fences), as `{ indent, alt, picture, clip }` with URLs on `site`. */
+function pictureLines(markdown, site) {
+  let inFence = false
+  return markdown.split('\n').map((line) => {
+    if (line.trimStart().startsWith('```')) inFence = !inFence
+    const match = inFence ? null : IMAGE_LINE.exec(line)
+    if (!match) return { line }
+    const [, indent, alt, src, linkedAlt, linkedSrc, clip] = match
+    const picture = mediaUrl(src ?? linkedSrc, 'picture', site)
+    return { line, indent, alt: alt ?? linkedAlt, picture, clip: picture && clip ? mediaUrl(clip, 'clip', site) : null }
+  })
+}
+
+/**
+ * The notes with each picture line as plain links, `[Screenshot](<url>) · [Clip](<url>)`, at
+ * its indent, since Reddit self-posts, the itch.io devlog editor and Discord embeds show no
+ * picture from a link. A picture that is not the site's media leaves its alt text, as on the site.
+ */
+export function linkPictures(markdown, site) {
+  return pictureLines(markdown, site)
+    .map(({ line, indent, alt, picture, clip }) => {
+      if (indent === undefined) return line
+      if (!picture) return `${indent}${alt}`
+      return `${indent}[Screenshot](${picture})${clip ? ` · [Clip](${clip})` : ''}`
+    })
+    .join('\n')
+}
+
+/** The URL of the notes' first picture on `site`, or null. */
+export function firstPicture(markdown, site) {
+  return pictureLines(markdown, site).find(({ picture }) => picture)?.picture ?? null
+}
+
 /** A code fence longer than any run of backticks in `text`, so the text cannot close it early. */
 function fence(text, info = '') {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
@@ -73,7 +121,7 @@ export function buildAnnouncement(release, { site, itch, subreddit = '', itchDev
   if (sub && !SUBREDDIT_PATTERN.test(sub)) throw new Error(`"${subreddit}" is not a subreddit name`)
 
   const pageUrl = releaseUrl(site, release.version)
-  const notes = absolutizeLinks(release.body, site)
+  const notes = absolutizeLinks(linkPictures(release.body, site), site)
   const title = `VoidMech ${release.version} release notes`
 
   const redditBody = `${notes}\n\n---\n\nFull notes and earlier builds: ${pageUrl}  \nDownload the alpha on itch.io: ${itch}`

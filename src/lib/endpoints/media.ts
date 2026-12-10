@@ -10,7 +10,7 @@
  */
 
 /** Only plain, hashed media filenames; nothing else in the bucket is reachable. */
-const MEDIA_KEY = /^[a-z0-9][a-z0-9-]*\.(mp4|webm|jpg|webp)$/
+export const MEDIA_KEY = /^[a-z0-9][a-z0-9-]*\.(mp4|webm|jpg|webp)$/
 
 const CONTENT_TYPES: Record<string, string> = {
   mp4: 'video/mp4',

@@ -34,6 +34,20 @@ describe('discord announcement', () => {
     )
   })
 
+  it('shows the first picture as the embed image, and pictures in the notes as links', () => {
+    expect(discord.buildDiscordPayload(release, { site: SITE, itch: ITCH }).embeds[0]).not.toHaveProperty('image')
+
+    const pictured = {
+      ...release,
+      body: '- Harpoon\n  [![Harpoon](/media/shot-1.jpg)](/media/clip-1.mp4)\n- Blast\n  ![Blast](/media/shot-2.jpg)',
+    }
+    const [embed] = discord.buildDiscordPayload(pictured, { site: SITE, itch: ITCH }).embeds
+    expect(embed.image).toEqual({ url: `${SITE}/media/shot-1.jpg` })
+    expect(embed.description).toContain(
+      `- Harpoon\n  [Screenshot](${SITE}/media/shot-1.jpg) · [Clip](${SITE}/media/clip-1.mp4)\n- Blast\n  [Screenshot](${SITE}/media/shot-2.jpg)`,
+    )
+  })
+
   it('rejects a non-https site or itch.io URL', () => {
     expect(() => discord.buildDiscordPayload(release, { site: 'http://x.dev', itch: ITCH })).toThrow(/--site/)
     expect(() => discord.buildDiscordPayload(release, { site: SITE, itch: '' })).toThrow(/--itch/)

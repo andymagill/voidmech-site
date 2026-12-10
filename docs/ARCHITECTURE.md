@@ -29,7 +29,7 @@ src/
     api/votes/
       $pollId.ts          POST (cast vote) and GET (poll state) /api/votes/:pollId
     media/
-      $file.ts            GET/HEAD /media/:file → hero clips from R2 with Range support (lib/endpoints/media.ts)
+      $file.ts            GET/HEAD /media/:file → hero clips and release-note pictures from R2 with Range support (lib/endpoints/media.ts)
   lib/
     api/                  endpoint framework (no endpoint-specific logic)
       http.ts             json(), ApiError, readJsonBody (content type + byte cap)
@@ -45,6 +45,7 @@ src/
     votes.ts              `PollState` response type + tally helpers (client-safe)
     crash-fingerprint.ts  server-side crash grouping
     releases.ts           content/releases/*.md loader (release log, known versions)
+    release-media.ts      picture and clip lines in release notes; only the site's own /media is shown
     modal-hash.ts         closeHash() for hash modals + the router's scroll-restoration filter
     bug-report-options.ts  `BUG_SEVERITIES`, shared by the form and the endpoint (client-safe)
     utils.ts              `cn()` class-name helper
@@ -53,9 +54,10 @@ src/
     polls.ts              poll definitions (ids, options, open/close dates, cooldown) + status helpers
   components/
     Header / Footer / AlphaNotice / Logo     global chrome
-    ScreenshotFigure.tsx  thumbnail + lightbox
+    ScreenshotFigure.tsx  thumbnail + lightbox (the lightbox also plays a clip)
+    ClipFigure.tsx        picture whose clip plays over it, muted, while on screen (skipped for reduced motion); click opens it
     HeroVideo.tsx         home hero: SSR poster, random silent clip fades in on the client (skipped for reduced motion)
-    Markdown.tsx          changelog Markdown subset → React elements (no raw HTML)
+    Markdown.tsx          changelog Markdown subset → React elements (no raw HTML); pictures and clips from /media
     SubmissionModals.tsx  newsletter / feedback / bug-report dialogs
     PollVote.tsx          one poll: ballot, restrictions, results, localStorage cache
     use-verified-submit.ts  Turnstile-guarded submit flow shared by the modals and the poll
@@ -252,7 +254,8 @@ submission fail with 500.
   in the `previews` block of `wrangler.jsonc` (Previews inherit nothing from production).
   See README "Deploys".
 - R2 binding `MEDIA` (bucket `voidmech`, shared by production and previews) holds the
-  home hero clips. They are served by `/media/:file`, not static assets, because static
+  home hero clips and the release notes' pictures and clips, which the game's release
+  tooling uploads (docs/integrations/release-notes.md, "Pictures and clips"). They are served by `/media/:file`, not static assets, because static
   assets ignore `Range` and Safari/iOS will not play video without `206` responses. Keys
   carry a content hash and are cached as immutable; encode and upload steps are in
   `content/marketing-assets/web/README.md`.

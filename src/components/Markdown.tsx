@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import { linePicture, parseImageLine, type ReleasePicture } from '#/lib/release-media'
+import ClipFigure from './ClipFigure'
+import ScreenshotFigure from './ScreenshotFigure'
 
 /**
  * Renders the small Markdown subset used by changelog sections: headings,
@@ -7,12 +10,19 @@ import type { ReactNode } from 'react'
  * from the changelog cannot inject markup; only `http(s)` and root-relative
  * link targets are linked.
  *
+ * An image line (`![alt](src)` or `[![alt](src)](clip)`, alone on its line)
+ * shows its picture, or plays its clip, only when the source is the site's own
+ * media (`#/lib/release-media`); any other shows its alt text. Indented under a
+ * bullet, it belongs to that bullet. An image in the middle of text shows its
+ * alt text.
+ *
  * Every heading renders at one level, `headingLevel` (default `h3`), so the
  * caller can nest changelog headings under its own release heading.
  * Nested lists are flattened to one level.
  */
 
-const INLINE = /`([^`]+)`|\*\*([^*]+)\*\*|(?:\*([^*\s][^*]*)\*|(?<![A-Za-z0-9])_([^_\s][^_]*)_(?![A-Za-z0-9]))|\[([^\]]+)\]\(([^)\s]+)\)/g
+const INLINE =
+  /\[!\[([^\]]*)\]\([^)\s]*\)\]\([^)\s]*\)|!\[([^\]]*)\]\([^)\s]*\)|`([^`]+)`|\*\*([^*]+)\*\*|(?:\*([^*\s][^*]*)\*|(?<![A-Za-z0-9])_([^_\s][^_]*)_(?![A-Za-z0-9]))|\[([^\]]+)\]\(([^)\s]+)\)/g
 
 function safeHref(href: string): string | null {
   return /^(https?:\/\/|\/(?!\/))/i.test(href) ? href : null
@@ -26,9 +36,11 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   for (const match of text.matchAll(INLINE)) {
     if (match.index > last) nodes.push(text.slice(last, match.index))
     const key = `${keyPrefix}-${index++}`
-    const [, code, bold, italicStar, italicUnderscore, label, href] = match
+    const [, linkedAlt, imageAlt, code, bold, italicStar, italicUnderscore, label, href] = match
 
-    if (code !== undefined) {
+    if (linkedAlt !== undefined || imageAlt !== undefined) {
+      nodes.push(linkedAlt ?? imageAlt)
+    } else if (code !== undefined) {
       nodes.push(
         <code key={key} className="bg-[var(--vm-space)] px-1 font-mono text-[0.9em] text-[var(--vm-cyan)]">
           {code}
@@ -57,11 +69,15 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   return nodes
 }
 
+type ListItem = { text: string; pictures: ReleasePicture[] }
+
 type Block =
   | { type: 'heading'; text: string }
   | { type: 'paragraph'; text: string }
-  | { type: 'list'; ordered: boolean; items: string[] }
+  | { type: 'list'; ordered: boolean; items: ListItem[] }
   | { type: 'code'; text: string }
+  | { type: 'picture'; picture: ReleasePicture }
+  | { type: 'alt'; text: string }
 
 function parseBlocks(source: string): Block[] {
   const blocks: Block[] = []
@@ -78,6 +94,16 @@ function parseBlocks(source: string): Block[] {
       continue
     }
 
+    const image = parseImageLine(line)
+    if (image) {
+      const picture = linePicture(image)
+      const previous = blocks[blocks.length - 1]
+      if (!picture) blocks.push({ type: 'alt', text: image.alt })
+      else if (image.indented && previous?.type === 'list') previous.items[previous.items.length - 1].pictures.push(picture)
+      else blocks.push({ type: 'picture', picture })
+      continue
+    }
+
     const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)
     if (heading) {
       blocks.push({ type: 'heading', text: heading[1] })
@@ -88,8 +114,9 @@ function parseBlocks(source: string): Block[] {
     if (item) {
       const ordered = !item[1]
       const previous = blocks[blocks.length - 1]
-      if (previous?.type === 'list' && previous.ordered === ordered) previous.items.push(item[2])
-      else blocks.push({ type: 'list', ordered, items: [item[2]] })
+      const listItem = { text: item[2], pictures: [] }
+      if (previous?.type === 'list' && previous.ordered === ordered) previous.items.push(listItem)
+      else blocks.push({ type: 'list', ordered, items: [listItem] })
       continue
     }
 
@@ -100,6 +127,17 @@ function parseBlocks(source: string): Block[] {
   }
 
   return blocks
+}
+
+/** A picture from the notes, or its clip, at 16:9 (the game's shots); the text beside it is its caption. */
+function PictureFigure({ picture, className = '' }: { picture: ReleasePicture; className?: string }) {
+  const image = { src: picture.src, alt: picture.alt, caption: picture.alt }
+  const frame = `aspect-video max-w-2xl ${className}`
+  return picture.clip ? (
+    <ClipFigure image={image} clip={picture.clip} showCaption={false} className={frame} />
+  ) : (
+    <ScreenshotFigure image={image} showCaption={false} className={frame} />
+  )
 }
 
 type MarkdownProps = {
@@ -132,11 +170,24 @@ export function Markdown({ source, headingLevel = 3 }: MarkdownProps) {
                 className={`m-0 space-y-1 pl-5 ${block.ordered ? 'list-decimal' : 'list-disc'}`}
               >
                 {block.items.map((item, itemIndex) => (
-                  <li key={itemIndex}>{inline(item, `${key}-${itemIndex}`)}</li>
+                  <li key={itemIndex}>
+                    {inline(item.text, `${key}-${itemIndex}`)}
+                    {item.pictures.map((picture) => (
+                      <PictureFigure key={picture.src} picture={picture} className="mb-2 mt-3" />
+                    ))}
+                  </li>
                 ))}
               </List>
             )
           }
+          case 'picture':
+            return <PictureFigure key={key} picture={block.picture} />
+          case 'alt':
+            return (
+              <p key={key} className="m-0">
+                {block.text}
+              </p>
+            )
           case 'code':
             return (
               <pre key={key} className="m-0 overflow-x-auto bg-[var(--vm-space)] p-3 font-mono text-xs">
