@@ -18,9 +18,10 @@ describe('escapeXml', () => {
 describe('buildSitemap', () => {
   const xml = buildSitemap(releases)
 
-  it('lists the homepage, the roadmap and every release', () => {
+  it('lists the homepage, the roadmap, the gallery and every release', () => {
     expect(xml).toContain('<loc>https://voidmech.com/</loc>')
     expect(xml).toContain('<loc>https://voidmech.com/roadmap</loc>')
+    expect(xml).toContain('<loc>https://voidmech.com/gallery</loc><lastmod>2026-11-16</lastmod>')
     expect(xml).toContain('<loc>https://voidmech.com/releases/0.2.0</loc><lastmod>2026-11-16</lastmod>')
     expect(xml).toContain('<loc>https://voidmech.com/releases/0.1.0-alpha.1</loc><lastmod>2026-11-13</lastmod>')
   })
@@ -32,6 +33,7 @@ describe('buildSitemap', () => {
   it('still lists the fixed pages with no releases', () => {
     const empty = buildSitemap([])
     expect(empty).toContain('<loc>https://voidmech.com/roadmap</loc></url>')
+    expect(empty).toContain('<loc>https://voidmech.com/gallery</loc></url>')
     expect(empty).not.toContain('lastmod')
   })
 })

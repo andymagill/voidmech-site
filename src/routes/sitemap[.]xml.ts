@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { buildSitemap } from '#/lib/feeds'
 import { releases } from '#/lib/releases'
 
-/** `GET /sitemap.xml`: the homepage, the roadmap and every release page. */
+/** `GET /sitemap.xml`: the homepage, the roadmap, the gallery and every release page. */
 export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {

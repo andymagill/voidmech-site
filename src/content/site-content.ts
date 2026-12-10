@@ -118,6 +118,28 @@ export const homeHeroVideo: SiteHeroVideo = {
   ],
 }
 
+/** Every screenshot the site ships, for `/gallery`. */
+export const galleryScreenshots: ReadonlyArray<SiteImage> = Object.values(siteImages)
+
+/** The hero clips for `/gallery`, each over the hero poster. */
+export const galleryVideos = homeHeroVideo.clips.map((clip) => ({
+  image: { src: homeHeroVideo.poster.src, alt: clip.caption, caption: clip.caption },
+  clip: clip.src,
+}))
+
+/** `/gallery` copy. Release pictures come from `content/releases` (`#/lib/release-media`). */
+export const galleryPage = {
+  eyebrow: 'Media',
+  title: 'Gallery',
+  intro:
+    "Gameplay clips and screenshots from the VoidMech alpha, and every picture from a release's notes, newest release first.",
+  description:
+    'Gameplay videos, screenshots and release-note pictures from VoidMech, the ship-building space-combat sandbox in alpha.',
+  videos: { eyebrow: 'Gameplay', title: 'Videos' },
+  screenshots: { eyebrow: 'In game', title: 'Screenshots' },
+  releases: { eyebrow: 'Release notes', title: 'From the releases' },
+}
+
 export const homeSystemGallery = [
   siteImages.combatLaser,
   siteImages.miningSweep,

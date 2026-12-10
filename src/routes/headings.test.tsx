@@ -17,6 +17,7 @@ import type { Release } from '#/lib/releases'
 import { Route as IndexRoute } from './index'
 import { Route as RoadmapRoute } from './roadmap'
 import { Route as ReleaseRoute } from './releases.$version'
+import { Route as GalleryRoute } from './gallery'
 
 /**
  * Document outline per page: exactly one `h1`, and no level skipped on the way
@@ -284,6 +285,52 @@ describe('heading outline', () => {
       expect(levels['Title c']).toBe(4)
       expect(levels['Title d']).toBe(4)
       expect(levels['Results']).toBe(4)
+    })
+  })
+
+  describe('/gallery', () => {
+    const picturedRelease: Release = {
+      version: '9.9.7-test',
+      date: '2025-11-01',
+      body: [
+        '### Added',
+        '- Harpoon',
+        '  ![A harpoon on the mining column](https://voidmech.com/media/harpoon-1a2b3c4d.jpg)',
+        '- Blast',
+        '  [![A blast that knocks rocks loose](/media/blast-1.jpg)](/media/blast-2.mp4)',
+        '- Elsewhere',
+        '  ![Not the site](https://example.com/a.jpg)',
+      ].join('\n'),
+    }
+
+    it('leads with the videos, then screenshots, then release pictures: h1, h2 sections, h3 versions', async () => {
+      mockReleases.list = [testRelease, picturedRelease, olderRelease]
+      await renderPage('/gallery', GalleryRoute)
+
+      expectValidOutline()
+      const headings = outline()
+      expect(headings.map(({ level, text }) => `h${level} ${text}`)).toEqual([
+        'h1 Gallery',
+        'h2 Videos',
+        'h2 Screenshots',
+        'h2 From the releases',
+        'h3 9.9.7-test',
+      ])
+      expect(screen.getByRole('link', { name: '9.9.7-test' }).getAttribute('href')).toBe('/releases/9.9.7-test')
+      expect(screen.getByRole('link', { name: 'Gallery' }).getAttribute('href')).toBe('/gallery')
+
+      const releases = document.querySelector('section[aria-labelledby="gallery-releases"]') as HTMLElement
+      expect(within(releases).getByRole('button', { name: 'Expand screenshot: A harpoon on the mining column' })).toBeTruthy()
+      expect(within(releases).getByRole('button', { name: 'Play clip: A blast that knocks rocks loose' })).toBeTruthy()
+      expect(within(releases).getByText('A harpoon on the mining column')).toBeTruthy()
+      expect(releases.innerHTML).not.toContain('example.com')
+    })
+
+    it('has no release section while no release carries a picture', async () => {
+      await renderPage('/gallery', GalleryRoute)
+      expectValidOutline()
+      expect(screen.getByRole('heading', { name: 'Videos' })).toBeTruthy()
+      expect(screen.queryByRole('heading', { name: 'From the releases' })).toBeNull()
     })
   })
 

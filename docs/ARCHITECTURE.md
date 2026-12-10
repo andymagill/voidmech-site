@@ -24,6 +24,8 @@ src/
     roadmap.tsx           /roadmap   community poll (`PollVote`), milestones, latest build (itch.io CTA,
                                      release log `#release-log`: newest release, links to earlier), past polls
     releases.$version.tsx /releases/:version  one release's notes (404 if unknown, 301 to the file's spelling)
+    gallery.tsx           /gallery   hero clips, the site's screenshots, then every release-note picture, newest
+                                     release first (not /media, which is the bucket's files)
     api/submissions/
       $kind.ts            POST /api/submissions/:kind → endpoint registry
     api/votes/

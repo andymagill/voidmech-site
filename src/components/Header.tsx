@@ -6,6 +6,7 @@ import { Button } from './ui/button'
 const navLinks = [
   { to: '/', label: 'Home' },
   { to: '/roadmap', label: 'Roadmap' },
+  { to: '/gallery', label: 'Gallery' },
 ] as const
 
 /**
