@@ -19,12 +19,13 @@ export function escapeXml(text: string): string {
     .replace(/'/g, '&apos;')
 }
 
-/** `<urlset>` for the homepage, the roadmap and every release page. `releases` is newest first. */
+/** `<urlset>` for the homepage, the roadmap, the gallery and every release page. `releases` is newest first. */
 export function buildSitemap(releases: ReadonlyArray<Release>): string {
   const newest = releases[0]?.date
   const urls: Array<{ path: string; lastmod?: string }> = [
     { path: '/', lastmod: newest },
     { path: '/roadmap', lastmod: newest },
+    { path: '/gallery', lastmod: newest },
     ...releases.map((release) => ({ path: releasePath(release.version), lastmod: release.date })),
   ]
   const entries = urls.map(({ path, lastmod }) => {

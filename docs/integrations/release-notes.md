@@ -75,6 +75,10 @@ picture links to it:
   CI, and the Publish release notes workflow before its merge, on a picture the site would show
   as text.
 
+The gallery (`/gallery`, `src/routes/gallery.tsx`) shows every release's pictures and clips under
+its version, newest release first, each captioned with its alt text, after the hero clips and the
+site's screenshots. A release's pictures appear there when its notes are published.
+
 A picture must be in the bucket before its notes are published, or the page shows a broken
 image: the game's release script uploads them before it pushes.
 
