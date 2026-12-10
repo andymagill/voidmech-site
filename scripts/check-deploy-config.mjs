@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Fails when the build config is not safe to ship: setup placeholders left in,
- * or a Turnstile test key in a production-mode build.
+ * Fails when the build config is not safe to ship: setup placeholders left in
+ * (in `main`'s build, the policy pages' contact address too), or a Turnstile
+ * test key in a production-mode build.
  *
  * Runs first in `npm run build:cloudflare` (Workers Builds) and in CI. It checks
  * the key the build will actually use: a `VITE_TURNSTILE_SITE_KEY` environment
@@ -18,6 +19,18 @@ for (const file of files) {
     .split(/\r?\n/)
     .forEach((line, index) => {
       if (line.includes('REPLACE_WITH_')) problems.push(`${file}:${index + 1}: placeholder: ${line.trim()}`)
+    })
+}
+
+// The policy pages' contact address (src/content/legal.ts) may be a placeholder on a
+// branch, so its preview can be reviewed, but never in a production build. Workers
+// Builds sets WORKERS_CI_BRANCH; CI and local runs don't, so they pass.
+if (process.env.WORKERS_CI_BRANCH === 'main') {
+  const legal = 'src/content/legal.ts'
+  readFileSync(legal, 'utf8')
+    .split(/\r?\n/)
+    .forEach((line, index) => {
+      if (line.includes('REPLACE_WITH_')) problems.push(`${legal}:${index + 1}: placeholder: ${line.trim()}`)
     })
 }
 
