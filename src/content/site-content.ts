@@ -228,7 +228,7 @@ export const latestBuild = {
  */
 export const releaseLog = {
   title: 'Release log',
-  body: 'What changed in the current public alpha build. Every build has its own page.',
+  body: 'What changed in the latest alpha build.',
   empty: 'No release notes have been published yet. Check back after the next build.',
   earlierTitle: 'Earlier releases',
 }
