@@ -43,13 +43,18 @@ export function fakeDb({
           return { success: true, meta: { changes: execute(statement).changes } }
         },
         async all() {
-          return { success: true, results: execute(statement).rows, meta: { changes: 0 } }
+          const { changes, rows } = execute(statement)
+          return { success: true, results: rows, meta: { changes } }
         },
         async first() {
           return execute(statement).rows[0] ?? null
         },
       }
       return bound
+    },
+    /** Runs each statement in order, as `run` would (all-or-nothing is not modelled). */
+    async batch(prepared: Array<{ all(): Promise<unknown> }>) {
+      return Promise.all(prepared.map((statement) => statement.all()))
     },
   }
 
@@ -74,10 +79,12 @@ export function fakeEnv(overrides: Partial<Env> = {}): Env {
     FORM_LIMITER: fakeLimiter().limiter,
     GAME_LIMITER: fakeLimiter().limiter,
     CRASH_LIMITER: fakeLimiter().limiter,
+    USAGE_LIMITER: fakeLimiter().limiter,
     READ_LIMITER: fakeLimiter().limiter,
     TURNSTILE_SECRET_KEY: 'test-turnstile-secret',
     GAME_CLIENT_KEY: 'test-client-key',
     VOTE_SALT: 'test-salt',
+    USAGE_SALT: 'test-usage-salt',
     ...overrides,
   } as Env
 }

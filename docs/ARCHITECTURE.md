@@ -8,7 +8,7 @@ submissions are stored in Cloudflare D1.
 
 | Entry | Role |
 | --- | --- |
-| `@tanstack/react-start/server-entry` | Worker `main` (see `wrangler.jsonc`); handles SSR, `/api/*` and `/media/*` |
+| `src/server.ts` | Worker `main` (see `wrangler.jsonc`): TanStack Start's handler (SSR, `/api/*`, `/media/*`) as `fetch`, plus `scheduled` for the daily Cron Trigger (usage-stats retention). TanStack Start builds it in place of its default entry, which exports only `fetch` |
 | `src/router.tsx` | `getRouter()`: builds a fresh router per request |
 | `src/routes/__root.tsx` | HTML shell: head tags, header, alpha banner, footer, submission modals |
 | `src/routeTree.gen.ts` | **Generated** by the TanStack Start Vite plugin on `npm run dev`/`build`; never edit |
@@ -43,9 +43,12 @@ src/
       shared.ts           web form guards, `submissions` table insert
       newsletter.ts / feedback.ts / bug-report.ts   browser forms
       crash-report.ts     game client (see docs/integrations/crash-reports.md)
+      usage.ts            game client: a batch of forgets and session summaries (docs/integrations/usage-stats.md)
       vote.ts             community voting: `voteEndpoint(poll)` (POST) and `getPollState` (GET)
     votes.ts              `PollState` response type + tally helpers (client-safe)
     crash-fingerprint.ts  server-side crash grouping
+    usage-summary.ts      strict parse of one usage session summary (schema 1)
+    usage-retention.ts    deletes usage sessions older than 12 months (the Cron Trigger)
     releases.ts           content/releases/*.md loader (release log, known versions)
     release-media.ts      picture and clip lines in release notes; only the site's own /media is shown
     modal-hash.ts         closeHash() for hash modals + the router's scroll-restoration filter
@@ -66,7 +69,9 @@ src/
     dialog-behavior.ts    shared by every overlay: ref-counted scroll lock, focus trap
     Turnstile.tsx         `useTurnstile` + mount point; explicit-render widget (no npm dependency)
     ui/                   shadcn-style primitives (native `<select>`, no Radix); `SectionHeading` takes `level` (1 for the page title)
+  server.ts               the Worker's entry: TanStack Start's `fetch` and the Cron Trigger's `scheduled`
   test/fakes.ts           fake D1, rate limiter, env and requests for unit tests
+  test/sqlite-d1.ts       D1 over a real in-memory SQLite (`node:sqlite`) with the migrations applied, for tests of the SQL itself
   test/turnstile.ts       fake Turnstile script for component tests; dom-matchers.ts: the few DOM matchers they use
   **/*.test.ts(x)         Vitest; component tests opt into jsdom with `// @vitest-environment jsdom`
   styles.css              Tailwind v4 entry + `--vm-*` design tokens (see Colour tokens), `.vm-*` classes
@@ -74,8 +79,9 @@ migrations/               D1 schema (0001 squashed baseline; add 0002+ increment
 content/                  authoring source material (markdown drafts, marketing PNGs)
   releases/               <version>.md release notes, committed by the Publish release notes workflow
 scripts/                  deploy checks, smoke test, extract-release-notes.mjs and release-announcement.mjs
-                          (the release notes workflows')
-docs/integrations/        contracts with the game repo: crash-reports.md, release-notes.md
+                          (the release notes workflows'), usage-report.mjs and seed-usage-local.mjs
+docs/integrations/        contracts with the game repo: crash-reports.md, usage-stats.md (+ its example,
+                          usage-session-v1.json), release-notes.md
 .github/workflows/        CI checks; publish-release-notes.yml, announce-release.yml
                           (deploys: Cloudflare Workers Builds, see README)
 ```
@@ -158,7 +164,7 @@ Cloudflare doesn't document that `execute()` is needed again after `reset()`; it
    - `browserGuards` (site forms): `sameOrigin` → `rateLimit('FORM_LIMITER')` → `honeypot` → `turnstile`.
    - `gameClientGuards` (the game, other native clients): `rateLimit('GAME_LIMITER')` → `clientKey`.
      Native clients send no `Origin` and can't run Turnstile, so they never get the browser preset.
-     `crash-report` appends `globalRateLimit('CRASH_LIMITER')` after the key check.
+     `crash-report` appends `globalRateLimit('CRASH_LIMITER')` after the key check, `usage` `globalRateLimit('USAGE_LIMITER')`.
 3. `parse` validates into a record; validation failures throw `ApiError` (4xx).
 4. `store` writes to D1 and builds the response.
 
@@ -225,6 +231,18 @@ issue with a prefilled Reddit post and an itch.io devlog draft (`docs/integratio
 validates strictly, computes the fingerprint itself, de-duplicates per install in one atomic
 `INSERT ... WHERE NOT EXISTS` (202 for repeats), and is capped site-wide by `CRASH_LIMITER`.
 
+**Usage stats.** The game POSTs one batch a launch to `/api/submissions/usage` (contract:
+`docs/integrations/usage-stats.md`), only for players who turned on "Send usage stats": up to 4
+install ids to forget and up to 10 session summaries (counters only: the machine, frame-rate
+buckets, time per mode, feature use, flight outcomes). `parse` checks the batch's shape (a 400 for
+the whole request) and parses each summary strictly in `usage-summary.ts`, so one bad summary is
+that item's `invalid`, not a failed request. `store` sends one `D1.batch`: the forgets' deletes
+first, then each session's insert-if-absent, which also enforces 50 sessions an install a day, and
+a lookup after each insert that tells `duplicate` from `capped`. The response is 200 with an
+outcome per item. Only `HMAC(USAGE_SALT, install_id)` is stored; the IP never is. The daily Cron
+Trigger (`scheduled` in `src/server.ts`) deletes sessions that started over 12 months ago.
+`scripts/usage-report.mjs` reads them back as Markdown through `wrangler d1 execute`.
+
 **Abuse protection.** All free:
 
 | Guard | Purpose |
@@ -247,6 +265,7 @@ submission fail with 500.
 | --- | --- |
 | `submissions` | Newsletter, feedback and bug reports. Kind-specific extras in `metadata_json`. A partial unique index keeps one newsletter row per email; duplicates still return 201. |
 | `crash_reports` | Game crash reports, grouped by server-computed `fingerprint`; `install_hash` is a hash of the game's random install id; `unknown_version = 1` when the version has no release file. At most one row per install + fingerprint per 24 h. |
+| `usage_sessions` | Usage stats: one row per play session. `install_hash` is an HMAC of the game's random install id under `USAGE_SALT`; the machine columns, `started` (the hour, UTC) and `duration_s` are columns, the maps are `payload_json`. A unique index on (`install_hash`, `session_id`) makes a resend a duplicate; an index on `started` serves the report and the 12-month retention delete. No `AUTOINCREMENT` and no other index: each is a row written. |
 | `votes` | Roadmap votes (one row per vote); `voter_hash` is an HMAC of the voter's network + poll id. See "Community voting". |
 
 ## Configuration notes
@@ -262,8 +281,12 @@ submission fail with 500.
   carry a content hash and are cached as immutable; encode and upload steps are in
   `content/marketing-assets/web/README.md`.
 - Rate-limit bindings in `wrangler.jsonc`: `FORM_LIMITER` (per IP, forms), `GAME_LIMITER` (per IP, game),
-  `CRASH_LIMITER` (global, crash reports), `READ_LIMITER` (per IP, poll state reads); each has a separate counter for previews.
-- Secrets: `TURNSTILE_SECRET_KEY`, `GAME_CLIENT_KEY`, `VOTE_SALT`. Local values live in
+  `CRASH_LIMITER` (global, crash reports, 5/min), `USAGE_LIMITER` (global, usage batches, 1/min), `READ_LIMITER`
+  (per IP, poll state reads); each has a separate counter for previews. The two global caps are sized together
+  against D1's Free plan writes (the comment above them in `wrangler.jsonc`); change one, recheck both.
+- Cron Trigger: `triggers.crons` in `wrangler.jsonc`, daily, handled by `scheduled` in `src/server.ts`. Try it
+  locally under `vite preview` with `curl "http://localhost:4173/cdn-cgi/handler/scheduled"`.
+- Secrets: `TURNSTILE_SECRET_KEY`, `GAME_CLIENT_KEY`, `VOTE_SALT`, `USAGE_SALT`. Local values live in
   `.dev.vars` (copied from `.dev.vars.example`); production values via
   `wrangler secret put`; preview values via `wrangler preview base-config secret put`.
 - The public Turnstile site key is a build-time Vite variable (`VITE_TURNSTILE_SITE_KEY`

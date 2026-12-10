@@ -65,8 +65,9 @@ JSON `{ "ok": true }` on success, `{ "error": "..." }` otherwise.
 ## What the server does (G1a)
 
 1. **Guards, in order:** per-IP limit (10/min, `GAME_LIMITER`) → client key →
-   **site-wide cap** (20/min total, `CRASH_LIMITER`, about 28.8k/day, inside D1's free
-   100k writes/day). The cap is checked after the key so junk can't spend it. If its binding
+   **site-wide cap** (5/min total, `CRASH_LIMITER`, about 7,200 reports a day; each writes 4
+   rows, the row and its 3 indexes, so 28,800 of D1's free 100k rows written a day, shared with
+   usage stats: see `usage-stats.md`, "The write budget"). The cap is checked after the key so junk can't spend it. If its binding
    is ever missing the endpoint answers 503 rather than running uncapped.
 2. **Strict schema:** required fields, identifiers validated whole (not truncated), text
    fields truncated, control characters removed, wrong types treated as absent.
