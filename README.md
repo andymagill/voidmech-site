@@ -105,10 +105,12 @@ The Worker is `voidmech`. Databases `voidmech-site` (production) and
    npx wrangler secret put TURNSTILE_SECRET_KEY   # secret key from step 1
    npx wrangler secret put GAME_CLIENT_KEY        # long random string, also baked into the game (crash reports)
    npx wrangler secret put VOTE_SALT              # long random string (e.g. openssl rand -hex 32); never change it mid-poll
+   npx wrangler secret put USAGE_SALT             # long random string; never change it (usage stats' install hashes)
    # previews (same names; use different values for GAME_CLIENT_KEY and VOTE_SALT)
    npx wrangler preview base-config secret put TURNSTILE_SECRET_KEY
    npx wrangler preview base-config secret put GAME_CLIENT_KEY   # a different value from production
    npx wrangler preview base-config secret put VOTE_SALT         # a different value from production
+   npx wrangler preview base-config secret put USAGE_SALT        # a different value from production
    ```
 3. **Workers Builds commands** as in the table above.
 4. **Hero video bucket**: enable R2 on the account (dashboard → R2), then
@@ -127,7 +129,8 @@ only applies migration files it has not seen. Both deploy scripts apply pending
 migrations to their database (`voidmech-site` for `main`, `voidmech-site-preview` for
 branches), so each new file reaches staging first.
 
-Inspect data with wrangler, for example:
+Usage stats have their own report: `node scripts/usage-report.mjs --remote` (see
+`docs/integrations/usage-stats.md`). Inspect other data with wrangler, for example:
 
 ```bash
 npx wrangler d1 execute voidmech-site --remote --command "SELECT kind, COUNT(*) FROM submissions GROUP BY kind"
@@ -138,4 +141,5 @@ npx wrangler d1 execute voidmech-site --remote --command "SELECT kind, COUNT(*) 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): file layout, entry points, data flows.
 - [docs/PLAN.md](docs/PLAN.md): pending work by phase and the remaining test plan.
 - [docs/integrations/crash-reports.md](docs/integrations/crash-reports.md): API contract and client rules for the game's crash reporter.
+- [docs/integrations/usage-stats.md](docs/integrations/usage-stats.md): API contract and client rules for the game's usage stats, and the report (`scripts/usage-report.mjs`).
 - [docs/integrations/release-notes.md](docs/integrations/release-notes.md): how a game release tag becomes release notes here (the roadmap and `/releases/<version>`), and how each new release is announced on Reddit and itch.io.

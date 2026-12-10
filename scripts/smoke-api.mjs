@@ -4,18 +4,28 @@
  *
  *   node scripts/smoke-api.mjs http://localhost:3000 --local   # dev server or `vite preview`
  *   node scripts/smoke-api.mjs https://voidmech.com
+ *   node scripts/smoke-api.mjs https://<branch>-voidmech.<subdomain>.workers.dev --client-key <preview key>
  *
  * Without --local only checks that never write to D1 run, so it is safe
  * against production. --local adds real submissions; they rely on the
  * always-pass Turnstile test secret in .dev.vars. Rows are tagged with the
  * printed run id so you can find them in D1 afterwards.
  *
+ * Usage stats: --local, or --client-key with a deployment's GAME_CLIENT_KEY (a
+ * preview's), sends a batch with the contract's example summary, then, after
+ * the site-wide cap's minute, a batch with its forget, which deletes the row
+ * again. That takes about a minute.
+ *
  * Exit code 1 if any check fails.
  */
 
+import { readFileSync } from 'node:fs'
+
 const args = process.argv.slice(2)
-const base = (args.find((arg) => !arg.startsWith('--')) ?? 'http://localhost:3000').replace(/\/$/, '')
+const base = (args.find((arg, index) => !arg.startsWith('--') && args[index - 1] !== '--client-key') ?? 'http://localhost:3000').replace(/\/$/, '')
 const local = args.includes('--local')
+const keyIndex = args.indexOf('--client-key')
+const clientKey = keyIndex >= 0 ? args[keyIndex + 1] : local ? localClientKey() : null
 const runId = `smoke-${Date.now()}`
 // Turnstile's documented dummy token; only the test secret accepts it.
 const token = 'XXXX.DUMMY.TOKEN.XXXX'
@@ -24,6 +34,15 @@ const pollId = 'next-feature-1'
 const firstOption = 'station-economy'
 
 const results = []
+
+/** GAME_CLIENT_KEY from .dev.vars, which `vite preview` and `vite dev` read. */
+function localClientKey() {
+  try {
+    return /^GAME_CLIENT_KEY=(.*)$/m.exec(readFileSync('.dev.vars', 'utf8'))?.[1]?.trim() ?? 'local-dev-client-key'
+  } catch {
+    return 'local-dev-client-key'
+  }
+}
 
 async function check(name, { kind = 'feedback', path, method = 'POST', headers, body, raw }, expect) {
   const init = {
@@ -72,6 +91,9 @@ await check('missing Turnstile token → 400', { body: { message: 'x' } }, { sta
 await check('crash-report: text/plain → 415', { kind: 'crash-report', headers: { 'content-type': 'text/plain' }, raw: '{}' }, { status: 415 })
 await check('crash-report: 40 KB body → 413', { kind: 'crash-report', body: { log_tail: 'x'.repeat(40_000) } }, { status: 413 })
 await check('crash-report: no client key → 401', { kind: 'crash-report', headers: { origin: null }, body: { version: '0.0.0' } }, { status: 401 })
+await check('usage: text/plain → 415', { kind: 'usage', headers: { 'content-type': 'text/plain' }, raw: '{}' }, { status: 415 })
+await check('usage: 140 KB body → 413', { kind: 'usage', body: { schema: 1, pad: 'x'.repeat(140_000) } }, { status: 413 })
+await check('usage: no client key → 401', { kind: 'usage', headers: { origin: null }, body: { schema: 1 } }, { status: 401 })
 
 // Voting. None of these write: each stops at a guard, a lookup or a read.
 const votes = `/api/votes/${pollId}`
@@ -122,6 +144,29 @@ if (local) {
   console.log(`\nRows to expect in D1 (tagged ${runId}): 1 newsletter, 1 feedback, 5 bug reports; none for the honeypot.`)
   console.log(`  npx wrangler d1 execute voidmech-site --local --command "SELECT kind, email, subject FROM submissions WHERE subject LIKE '${runId}%' OR email LIKE '%${runId}%'"`)
   console.log('Rate limits are per minute: wait 60s before re-running against the same server.')
+}
+
+if (clientKey) {
+  // The contract's example, as a new install's session that started this hour.
+  const example = JSON.parse(readFileSync(new URL('../docs/integrations/usage-session-v1.json', import.meta.url), 'utf8'))
+  const started = new Date()
+  started.setUTCMinutes(0, 0, 0)
+  const summary = { ...example, install_id: crypto.randomUUID(), session_id: crypto.randomUUID(), started: started.toISOString() }
+  const game = { origin: null, 'x-voidmech-client': clientKey }
+  const statuses = (data) => data?.sessions?.map((outcome) => outcome.status).join(',')
+
+  console.log(`\nUsage stats: install ${summary.install_id}`)
+  await check('usage: a summary and its resend → stored, duplicate', { kind: 'usage', headers: game, body: { schema: 1, forgets: [], sessions: [summary, summary] } }, {
+    status: 200,
+    data: (d) => statuses(d) === 'stored,duplicate',
+  })
+  await check('usage: a second batch inside the minute → 429 (site-wide cap)', { kind: 'usage', headers: game, body: { schema: 1 } }, { status: 429 })
+  console.log('      waiting 61 s for the site-wide cap')
+  await new Promise((resolve) => setTimeout(resolve, 61_000))
+  await check('usage: its forget, with the summary again → done, forgotten', { kind: 'usage', headers: game, body: { schema: 1, forgets: [summary.install_id], sessions: [summary] } }, {
+    status: 200,
+    data: (d) => d?.forgets?.join(',') === 'done' && statuses(d) === 'forgotten',
+  })
 }
 
 const failed = results.filter((ok) => !ok).length

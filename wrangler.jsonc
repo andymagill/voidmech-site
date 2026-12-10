@@ -9,7 +9,8 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
-	"main": "@tanstack/react-start/server-entry",
+	// TanStack Start's request handler plus the Cron Trigger's `scheduled` handler.
+	"main": "src/server.ts",
 	// Production is served on the voidmech.com custom domain; workers.dev stays on for previews.
 	"workers_dev": true,
 	"d1_databases": [
@@ -48,12 +49,24 @@
 			"namespace_id": "1002",
 			"simple": { "limit": 10, "period": 60 }
 		},
-		// One shared counter for ALL crash reports (not per IP): caps total D1 writes
-		// at ~28.8k/day, well inside D1's free 100k/day. See guards.ts globalRateLimit.
+		/**
+		 * Site-wide write caps (not per IP; see guards.ts globalRateLimit). Sized so both,
+		 * at their caps, stay inside D1's Free plan allowance of 100,000 rows written a
+		 * day, where every index entry is one more row written:
+		 *   CRASH_LIMITER  5/min = 7,200 reports a day x 4 rows (row + 3 indexes) = 28,800
+		 *   USAGE_LIMITER  1/min = 1,440 batches a day x 10 sessions x 3 rows (row + 2 indexes) = 43,200
+		 * 72,000 in all, leaving room for forgets, the daily retention delete, forms and votes.
+		 * Counters are per Cloudflare location, so this is best effort, not an exact cap.
+		 */
 		{
 			"name": "CRASH_LIMITER",
 			"namespace_id": "1003",
-			"simple": { "limit": 20, "period": 60 }
+			"simple": { "limit": 5, "period": 60 }
+		},
+		{
+			"name": "USAGE_LIMITER",
+			"namespace_id": "1005",
+			"simple": { "limit": 1, "period": 60 }
 		},
 		// Per-IP cap on public read endpoints (poll state), protecting D1's free read quota.
 		{
@@ -99,7 +112,12 @@
 			{
 				"name": "CRASH_LIMITER",
 				"namespace_id": "2003",
-				"simple": { "limit": 20, "period": 60 }
+				"simple": { "limit": 5, "period": 60 }
+			},
+			{
+				"name": "USAGE_LIMITER",
+				"namespace_id": "2005",
+				"simple": { "limit": 1, "period": 60 }
 			},
 			{
 				"name": "READ_LIMITER",
@@ -113,6 +131,11 @@
 	},
 	"observability": {
 		"enabled": true
+	},
+	// Daily at 04:17 UTC: delete usage sessions older than 12 months
+	// (`scheduled` in src/server.ts, src/lib/usage-retention.ts).
+	"triggers": {
+		"crons": ["17 4 * * *"]
 	},
 	"upload_source_maps": true
 	/**

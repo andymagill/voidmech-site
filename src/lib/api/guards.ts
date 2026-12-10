@@ -59,14 +59,14 @@ export function rateLimit(binding: 'FORM_LIMITER' | 'GAME_LIMITER' | 'READ_LIMIT
 
 /**
  * One counter shared by every caller, for endpoints whose total write volume
- * must stay inside a quota (crash reports vs D1's free daily writes) no matter
- * how many IPs or fake clients send traffic. Place it after the guards that
- * identify legitimate callers so junk can't spend the budget.
+ * must stay inside a quota (crash reports and usage stats vs D1's free daily
+ * writes) no matter how many IPs or fake clients send traffic. Place it after
+ * the guards that identify legitimate callers so junk can't spend the budget.
  *
  * Unlike `rateLimit`, this fails closed when the binding is missing: its whole
  * purpose is the quota, and an unlimited endpoint is the failure it prevents.
  */
-export function globalRateLimit(binding: 'CRASH_LIMITER'): Guard {
+export function globalRateLimit(binding: 'CRASH_LIMITER' | 'USAGE_LIMITER'): Guard {
   return async (ctx) => {
     const limiter = ctx.env[binding] as RateLimit | undefined
     if (!limiter) {

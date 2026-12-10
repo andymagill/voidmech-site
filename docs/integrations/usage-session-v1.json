@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "install_id": "0b1f6c3e-8d0a-4f55-9c58-1d2a3b4c5d6e",
+  "session_id": "5f3c2a10-7e4b-4c8d-9a61-2b7d8e9f0a13",
+  "version": "0.5.0",
+  "build": "abc1234",
+  "platform": "windows",
+  "os": "Windows 11 10.0.26100",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "cpu_cores": 8,
+  "ram_gb": 16,
+  "screen": "1920x1080",
+  "ui_scale": 1,
+  "started": "2026-12-10T14:00:00Z",
+  "duration_s": 3600,
+  "modes": { "menu": 120, "dock": 900, "sandbox": 600, "world": 1980 },
+  "frames": {
+    "menu": [100, 10, 5, 0, 0, 0, 0, 0, 0],
+    "dock": [0, 600, 250, 30, 10, 0, 0, 0, 0],
+    "sandbox": [0, 0, 400, 150, 40, 5, 0, 0, 0],
+    "world": [0, 0, 1200, 500, 200, 50, 10, 2, 1]
+  },
+  "loads": {
+    "world": { "count": 2, "total_ms": 8400, "max_ms": 5200 },
+    "dock": { "count": 3, "total_ms": 2100, "max_ms": 900 }
+  },
+  "use": {
+    "ship_made": 1,
+    "ship_edited": 6,
+    "launch": 4,
+    "world_made": 1,
+    "world_loaded": 1,
+    "dock": 3,
+    "ore_mined_kg": 1250,
+    "block_salvaged": 14,
+    "clip_saved": 1
+  },
+  "blocks": { "hull": 42, "thruster": 8, "cannon": 2, "reactor": 1 },
+  "outcomes": {
+    "lost_by": { "kinetic": 1, "thermal": 1 },
+    "lost_to": { "attacker": 1, "none": 1 },
+    "kills": { "attacker": 2, "miner": 1 },
+    "hits": { "cannon": 85, "laser": 140, "railgun": 6 },
+    "damage": { "cannon": 4200, "laser": 3100, "railgun": 1800 }
+  }
+}
