@@ -281,6 +281,13 @@ export const terms: LegalDocument = {
       ],
     },
     {
+      id: 'law',
+      title: 'The law that applies',
+      blocks: [
+        'These terms are governed by the laws of the State of New York, United States. If you live elsewhere, this does not take away any protection the law where you live gives you.',
+      ],
+    },
+    {
       id: 'changes',
       title: 'Changes and contact',
       blocks: [
