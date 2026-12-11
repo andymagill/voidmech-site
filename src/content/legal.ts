@@ -53,11 +53,10 @@ export type LegalDocument = {
 }
 
 /**
- * The address people write to about their data. A placeholder until the
- * developer sets one up: `scripts/check-deploy-config.mjs` refuses to build
- * `main` while it is in, so it can reach a preview but never production.
+ * The address people write to about their data. Cloudflare Email Routing on
+ * voidmech.com forwards it to the developer's inbox.
  */
-export const legalContactEmail = 'REPLACE_WITH_PRIVACY_EMAIL'
+export const legalContactEmail = 'privacy@voidmech.com'
 
 const email = { text: legalContactEmail, href: `mailto:${legalContactEmail}` } as const
 const toPrivacy = { text: 'privacy policy', to: '/privacy' } as const

@@ -106,8 +106,8 @@ subsections (h3). The policy describes what the code does, so it changes with th
 contract's summary list, the forms' fields, the vote hash, the 7-day request logs (`observability`)
 and the retention in `lib/retention.ts`. The game records the policy version a player answered and
 asks again when it rises, so the version goes up only when what is collected, or how it is used,
-changes; a wording fix changes only the date. `legalContactEmail` is a `REPLACE_WITH_` placeholder
-until the address exists, and `check-deploy-config.mjs` refuses `main`'s build while it is.
+changes; a wording fix changes only the date. `legalContactEmail` (privacy@voidmech.com) is
+forwarded to the developer by Cloudflare Email Routing.
 
 **Submission modals.** Modals are driven by the URL hash. Any page opens one
 with `<a href="#feedback">` (`#newsletter`, `#feedback`, `#bug-report`).

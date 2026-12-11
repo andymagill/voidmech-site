@@ -60,7 +60,7 @@ Set these in the dashboard (Worker → Settings → Build):
 
 `wrangler deploy` and `wrangler preview` only upload the Worker; neither applies D1
 migrations. So the Build command does the extra work, in this order:
-`scripts/check-deploy-config.mjs` (fails on setup placeholders, `main`'s build also on one in
+`scripts/check-deploy-config.mjs` (fails on setup placeholders, including one in
 `src/content/legal.ts`, or a Turnstile test key)
 → `vite build` → `scripts/migrate-remote.mjs`, which uses the `WORKERS_CI_BRANCH`
 variable Workers Builds provides to migrate `voidmech-site` for `main` and
