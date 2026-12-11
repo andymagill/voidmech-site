@@ -9,6 +9,7 @@ import { releasePath } from '#/lib/releases'
 import type { Release } from '#/lib/releases'
 import { absoluteUrl, SITE_NAME } from '#/lib/seo'
 import { releasePage } from '#/content/site-content'
+import { privacyPolicy, terms } from '#/content/legal'
 
 export function escapeXml(text: string): string {
   return text
@@ -19,13 +20,18 @@ export function escapeXml(text: string): string {
     .replace(/'/g, '&apos;')
 }
 
-/** `<urlset>` for the homepage, the roadmap, the gallery and every release page. `releases` is newest first. */
+/**
+ * `<urlset>` for the homepage, the roadmap, the gallery, the privacy policy and the terms (dated by
+ * their version), and every release page. `releases` is newest first.
+ */
 export function buildSitemap(releases: ReadonlyArray<Release>): string {
   const newest = releases[0]?.date
   const urls: Array<{ path: string; lastmod?: string }> = [
     { path: '/', lastmod: newest },
     { path: '/roadmap', lastmod: newest },
     { path: '/gallery', lastmod: newest },
+    { path: privacyPolicy.path, lastmod: privacyPolicy.date },
+    { path: terms.path, lastmod: terms.date },
     ...releases.map((release) => ({ path: releasePath(release.version), lastmod: release.date })),
   ]
   const entries = urls.map(({ path, lastmod }) => {

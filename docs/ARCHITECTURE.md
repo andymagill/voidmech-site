@@ -1,6 +1,6 @@
 # Architecture
 
-VoidMech's public site: three marketing pages plus a small public API.
+VoidMech's public site: marketing pages, a privacy policy and terms, plus a small public API.
 TanStack Start (React 19, file-based routing, SSR) runs on a Cloudflare Worker;
 submissions are stored in Cloudflare D1.
 
@@ -8,7 +8,7 @@ submissions are stored in Cloudflare D1.
 
 | Entry | Role |
 | --- | --- |
-| `src/server.ts` | Worker `main` (see `wrangler.jsonc`): TanStack Start's handler (SSR, `/api/*`, `/media/*`) as `fetch`, plus `scheduled` for the daily Cron Trigger (usage-stats retention). TanStack Start builds it in place of its default entry, which exports only `fetch` |
+| `src/server.ts` | Worker `main` (see `wrangler.jsonc`): TanStack Start's handler (SSR, `/api/*`, `/media/*`) as `fetch`, plus `scheduled` for the daily Cron Trigger (retention). TanStack Start builds it in place of its default entry, which exports only `fetch` |
 | `src/router.tsx` | `getRouter()`: builds a fresh router per request |
 | `src/routes/__root.tsx` | HTML shell: head tags, header, alpha banner, footer, submission modals |
 | `src/routeTree.gen.ts` | **Generated** by the TanStack Start Vite plugin on `npm run dev`/`build`; never edit |
@@ -24,6 +24,8 @@ src/
     roadmap.tsx           /roadmap   community poll (`PollVote`), milestones, latest build (itch.io CTA,
                                      release log `#release-log`: newest release, links to earlier), past polls
     releases.$version.tsx /releases/:version  one release's notes (404 if unknown, 301 to the file's spelling)
+    privacy.tsx / terms.tsx  /privacy, /terms  the policy pages (`LegalPage` over `content/legal.ts`), linked
+                                     from the footer and from the game
     gallery.tsx           /gallery   hero clips, the site's screenshots, then every release-note picture, newest
                                      release first (not /media, which is the bucket's files)
     api/submissions/
@@ -48,7 +50,8 @@ src/
     votes.ts              `PollState` response type + tally helpers (client-safe)
     crash-fingerprint.ts  server-side crash grouping
     usage-summary.ts      strict parse of one usage session summary (schema 1)
-    usage-retention.ts    deletes usage sessions older than 12 months (the Cron Trigger)
+    retention.ts          the Cron Trigger's 12-month retention: deletes old usage stats, crash reports,
+                          feedback and bug reports, and strips old votes' voter hash (never newsletter addresses)
     releases.ts           content/releases/*.md loader (release log, known versions)
     release-media.ts      picture and clip lines in release notes; only the site's own /media is shown
     modal-hash.ts         closeHash() for hash modals + the router's scroll-restoration filter
@@ -56,9 +59,11 @@ src/
     utils.ts              `cn()` class-name helper
   content/
     site-content.ts       all page copy, screenshots and external links
+    legal.ts              the privacy policy and the terms, each with a version and a date
     polls.ts              poll definitions (ids, options, open/close dates, cooldown) + status helpers
   components/
-    Header / Footer / AlphaNotice / Logo     global chrome
+    Header / Footer / AlphaNotice / Logo     global chrome (the footer links /privacy and /terms)
+    LegalPage.tsx         one policy document: title, version and date, contents, sections with anchors
     ScreenshotFigure.tsx  thumbnail + lightbox (the lightbox also plays a clip)
     ClipFigure.tsx        picture whose clip plays over it, muted, while on screen (skipped for reduced motion); click opens it
     HeroVideo.tsx         home hero: SSR poster, random silent clip fades in on the client (skipped for reduced motion)
@@ -93,6 +98,16 @@ Screenshots are static imports from `content/marketing-assets/`, so only files
 referenced there ship in the build. Don't use `new URL(path, import.meta.url)` for
 assets: Vite leaves it untouched in the Worker bundle, where it throws at module load
 and every request returns 500 (dev mode hides this; the CI preview smoke test catches it).
+
+**Privacy policy and terms.** `/privacy` and `/terms` render `privacyPolicy` and `terms` from
+`content/legal.ts` through `LegalPage`: the title (h1), the version and the date it takes effect, a
+contents list, then sections (h2, each with an anchor such as `/privacy#usage-stats`) and
+subsections (h3). The policy describes what the code does, so it changes with the code: the usage
+contract's summary list, the forms' fields, the vote hash, the 7-day request logs (`observability`)
+and the retention in `lib/retention.ts`. The game records the policy version a player answered and
+asks again when it rises, so the version goes up only when what is collected, or how it is used,
+changes; a wording fix changes only the date. `legalContactEmail` (privacy@voidmech.com) is
+forwarded to the developer by Cloudflare Email Routing.
 
 **Submission modals.** Modals are driven by the URL hash. Any page opens one
 with `<a href="#feedback">` (`#newsletter`, `#feedback`, `#bug-report`).
@@ -240,7 +255,7 @@ that item's `invalid`, not a failed request. `store` sends one `D1.batch`: the f
 first, then each session's insert-if-absent, which also enforces 50 sessions an install a day, and
 a lookup after each insert that tells `duplicate` from `capped`. The response is 200 with an
 outcome per item. Only `HMAC(USAGE_SALT, install_id)` is stored; the IP never is. The daily Cron
-Trigger (`scheduled` in `src/server.ts`) deletes sessions that started over 12 months ago.
+Trigger (`scheduled` in `src/server.ts`) deletes batches that arrived over 12 months ago (`src/lib/retention.ts`).
 `scripts/usage-report.mjs` reads them back as Markdown through `wrangler d1 execute`.
 
 **Abuse protection.** All free:

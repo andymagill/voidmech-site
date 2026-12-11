@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { privacyPolicy, terms } from '#/content/legal'
 import { buildReleaseFeed, buildSitemap, escapeXml } from './feeds'
 import type { Release } from './releases'
 
@@ -18,10 +19,12 @@ describe('escapeXml', () => {
 describe('buildSitemap', () => {
   const xml = buildSitemap(releases)
 
-  it('lists the homepage, the roadmap, the gallery and every release', () => {
+  it('lists the homepage, the roadmap, the gallery, the policy pages and every release', () => {
     expect(xml).toContain('<loc>https://voidmech.com/</loc>')
     expect(xml).toContain('<loc>https://voidmech.com/roadmap</loc>')
     expect(xml).toContain('<loc>https://voidmech.com/gallery</loc><lastmod>2026-11-16</lastmod>')
+    expect(xml).toContain(`<loc>https://voidmech.com/privacy</loc><lastmod>${privacyPolicy.date}</lastmod>`)
+    expect(xml).toContain(`<loc>https://voidmech.com/terms</loc><lastmod>${terms.date}</lastmod>`)
     expect(xml).toContain('<loc>https://voidmech.com/releases/0.2.0</loc><lastmod>2026-11-16</lastmod>')
     expect(xml).toContain('<loc>https://voidmech.com/releases/0.1.0-alpha.1</loc><lastmod>2026-11-13</lastmod>')
   })
@@ -30,11 +33,11 @@ describe('buildSitemap', () => {
     expect(xml).toContain('<loc>https://voidmech.com/</loc><lastmod>2026-11-16</lastmod>')
   })
 
-  it('still lists the fixed pages with no releases', () => {
+  it('still lists the fixed pages with no releases, undated but for the policy pages', () => {
     const empty = buildSitemap([])
     expect(empty).toContain('<loc>https://voidmech.com/roadmap</loc></url>')
     expect(empty).toContain('<loc>https://voidmech.com/gallery</loc></url>')
-    expect(empty).not.toContain('lastmod')
+    expect(empty.match(/<lastmod>/g)).toHaveLength(2)
   })
 })
 

@@ -18,6 +18,9 @@ import { Route as IndexRoute } from './index'
 import { Route as RoadmapRoute } from './roadmap'
 import { Route as ReleaseRoute } from './releases.$version'
 import { Route as GalleryRoute } from './gallery'
+import { Route as PrivacyRoute } from './privacy'
+import { Route as TermsRoute } from './terms'
+import { privacyPolicy, terms } from '#/content/legal'
 
 /**
  * Document outline per page: exactly one `h1`, and no level skipped on the way
@@ -333,6 +336,40 @@ describe('heading outline', () => {
       expectValidOutline()
       expect(screen.getByRole('heading', { name: 'Videos' })).toBeTruthy()
       expect(screen.queryByRole('heading', { name: 'From the releases' })).toBeNull()
+    })
+  })
+
+  describe('/privacy and /terms', () => {
+    it.each([
+      ['/privacy', PrivacyRoute, privacyPolicy],
+      ['/terms', TermsRoute, terms],
+    ] as const)('%s: h1 title with its version and date, h2 sections, h3 subsections, a contents link per section', async (path, route, doc) => {
+      await renderPage(path, route)
+
+      expectValidOutline()
+      expect(outline().map(({ level, text }) => `h${level} ${text}`)).toEqual([
+        `h1 ${doc.title}`,
+        ...doc.sections.flatMap((section) => [
+          `h2 ${section.title}`,
+          ...(section.subsections ?? []).map(({ title }) => `h3 ${title}`),
+        ]),
+      ])
+      expect(screen.getByText(`Version ${doc.version}`)).toBeTruthy()
+      expect(document.querySelector('time')?.getAttribute('dateTime')).toBe(doc.date)
+
+      const contents = screen.getByRole('navigation', { name: 'Contents' })
+      for (const section of doc.sections) {
+        expect(within(contents).getByRole('link', { name: section.title }).getAttribute('href')).toBe(`#${section.id}`)
+        expect(document.getElementById(section.id)).toBeTruthy()
+      }
+    })
+
+    it('links each page to the other', async () => {
+      await renderPage('/privacy', PrivacyRoute)
+      expect(screen.getByRole('link', { name: 'terms' }).getAttribute('href')).toBe('/terms')
+      cleanup()
+      await renderPage('/terms', TermsRoute)
+      expect(screen.getByRole('link', { name: 'privacy policy' }).getAttribute('href')).toBe('/privacy')
     })
   })
 

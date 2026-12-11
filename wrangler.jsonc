@@ -132,8 +132,8 @@
 	"observability": {
 		"enabled": true
 	},
-	// Daily at 04:17 UTC: delete usage sessions older than 12 months
-	// (`scheduled` in src/server.ts, src/lib/usage-retention.ts).
+	// Daily at 04:17 UTC: delete what the privacy policy keeps for 12 months
+	// (`scheduled` in src/server.ts, src/lib/retention.ts).
 	"triggers": {
 		"crons": ["17 4 * * *"]
 	},

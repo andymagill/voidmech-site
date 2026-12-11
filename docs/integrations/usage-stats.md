@@ -151,10 +151,10 @@ location). It keeps no body. Workers Logs can turn invocation logs
 off only for the whole Worker (`observability.logs.invocation_logs: false`), not for one route. So
 while they are on, the privacy policy must say that the host's request logs keep the IP for 7 days.
 
-**Retention.** A session is kept 12 months from its `started` hour. A Cron Trigger
-(`triggers.crons` in `wrangler.jsonc`, daily at 04:17 UTC) runs `scheduled` in `src/server.ts`,
-the Worker's own entry around TanStack Start's handler, which deletes older rows
-(`src/lib/usage-retention.ts`). The `previews` block declares no Cron Trigger, so the preview
+**Retention.** A batch of sessions is kept 12 months from when it arrived, as the privacy policy
+(`/privacy`, `src/content/legal.ts`) says. A Cron Trigger (`triggers.crons` in `wrangler.jsonc`,
+daily at 04:17 UTC) runs `scheduled` in `src/server.ts`, the Worker's own entry around TanStack
+Start's handler, which deletes older rows (`src/lib/retention.ts`, with the site's other data). The `previews` block declares no Cron Trigger, so the preview
 database is not pruned.
 
 ## What the game must do
@@ -185,7 +185,7 @@ database is not pruned.
   would no longer find the rows stored under the old salt.
 - Schema: `migrations/0003_usage_sessions.sql`.
 - Code: `src/lib/endpoints/usage.ts` (the batch), `src/lib/usage-summary.ts` (the summary's parse),
-  `src/lib/usage-retention.ts` and `src/server.ts` (retention).
+  `src/lib/retention.ts` and `src/server.ts` (retention).
 - **The report:** `node scripts/usage-report.mjs [--remote | --preview] [--since 30d] [--version x.y.z] [--include-unknown]`
   prints Markdown: installs and returns by the week first seen, versions, machines, frame rates per
   mode and per GPU, load times, time per mode, feature use and the funnel, blocks placed, and

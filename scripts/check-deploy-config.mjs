@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Fails when the build config is not safe to ship: setup placeholders left in,
- * or a Turnstile test key in a production-mode build.
+ * Fails when the build config is not safe to ship: setup placeholders left in
+ * (the policy pages' contact address included), or a Turnstile test key in a
+ * production-mode build.
  *
  * Runs first in `npm run build:cloudflare` (Workers Builds) and in CI. It checks
  * the key the build will actually use: a `VITE_TURNSTILE_SITE_KEY` environment
@@ -10,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs'
 
-const files = ['wrangler.jsonc', 'wrangler.preview-migrations.jsonc', '.env.production']
+const files = ['wrangler.jsonc', 'wrangler.preview-migrations.jsonc', '.env.production', 'src/content/legal.ts']
 const problems = []
 
 for (const file of files) {

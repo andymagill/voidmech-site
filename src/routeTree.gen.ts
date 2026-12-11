@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as MediaFileRouteImport } from './routes/media/$file'
 import { Route as ReleasesVersionRouteImport } from './routes/releases.$version'
 import { Route as ApiSubmissionsKindRouteImport } from './routes/api/submissions/$kind'
@@ -34,6 +36,11 @@ const GalleryRoute = GalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoadmapRoute = RoadmapRouteImport.update({
   id: '/roadmap',
   path: '/roadmap',
@@ -42,6 +49,11 @@ const RoadmapRoute = RoadmapRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MediaFileRoute = MediaFileRouteImport.update({
@@ -69,8 +81,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/gallery': typeof GalleryRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/media/$file': typeof MediaFileRoute
   '/releases/$version': typeof ReleasesVersionRoute
   '/api/submissions/$kind': typeof ApiSubmissionsKindRoute
@@ -80,8 +94,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/gallery': typeof GalleryRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/media/$file': typeof MediaFileRoute
   '/releases/$version': typeof ReleasesVersionRoute
   '/api/submissions/$kind': typeof ApiSubmissionsKindRoute
@@ -92,8 +108,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/gallery': typeof GalleryRoute
+  '/privacy': typeof PrivacyRoute
   '/roadmap': typeof RoadmapRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/media/$file': typeof MediaFileRoute
   '/releases/$version': typeof ReleasesVersionRoute
   '/api/submissions/$kind': typeof ApiSubmissionsKindRoute
@@ -105,8 +123,10 @@ export interface FileRouteTypes {
     | '/'
     | '/feed.xml'
     | '/gallery'
+    | '/privacy'
     | '/roadmap'
     | '/sitemap.xml'
+    | '/terms'
     | '/media/$file'
     | '/releases/$version'
     | '/api/submissions/$kind'
@@ -116,8 +136,10 @@ export interface FileRouteTypes {
     | '/'
     | '/feed.xml'
     | '/gallery'
+    | '/privacy'
     | '/roadmap'
     | '/sitemap.xml'
+    | '/terms'
     | '/media/$file'
     | '/releases/$version'
     | '/api/submissions/$kind'
@@ -127,8 +149,10 @@ export interface FileRouteTypes {
     | '/'
     | '/feed.xml'
     | '/gallery'
+    | '/privacy'
     | '/roadmap'
     | '/sitemap.xml'
+    | '/terms'
     | '/media/$file'
     | '/releases/$version'
     | '/api/submissions/$kind'
@@ -139,8 +163,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   FeedDotxmlRoute: typeof FeedDotxmlRoute
   GalleryRoute: typeof GalleryRoute
+  PrivacyRoute: typeof PrivacyRoute
   RoadmapRoute: typeof RoadmapRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   MediaFileRoute: typeof MediaFileRoute
   ReleasesVersionRoute: typeof ReleasesVersionRoute
   ApiSubmissionsKindRoute: typeof ApiSubmissionsKindRoute
@@ -170,6 +196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/roadmap': {
       id: '/roadmap'
       path: '/roadmap'
@@ -182,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/media/$file': {
@@ -219,8 +259,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   FeedDotxmlRoute: FeedDotxmlRoute,
   GalleryRoute: GalleryRoute,
+  PrivacyRoute: PrivacyRoute,
   RoadmapRoute: RoadmapRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   MediaFileRoute: MediaFileRoute,
   ReleasesVersionRoute: ReleasesVersionRoute,
   ApiSubmissionsKindRoute: ApiSubmissionsKindRoute,
