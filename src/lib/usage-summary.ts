@@ -52,7 +52,7 @@ export type LoadStats = { count: number; total_ms: number; max_ms: number }
 export const OUTCOME_MAPS = ['lost_by', 'lost_to', 'kills', 'hits', 'damage'] as const
 export type Outcomes = Record<(typeof OUTCOME_MAPS)[number], CountMap>
 
-/** The maps, stored together as `payload_json`. */
+/** The maps, stored as members of the session (`storedSession` in endpoints/usage.ts). */
 export type UsagePayload = {
   modes: CountMap
   frames: Record<string, number[]>

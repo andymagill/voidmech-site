@@ -12,7 +12,8 @@
  *   --since <Nd | YYYY-MM-DD>  only sessions that started since then (default: everything kept)
  *   --version <x.y.z>          only that version
  *   --include-unknown          also count versions with no release file (unknown_version = 1:
- *                              builds past a tag, `dev` builds, modified or fabricated ones)
+ *                              builds past a tag, `dev` builds, modified or fabricated ones).
+ *                              A playtest of a branch build (0.6.0-12-g25e7a0f) needs it.
  *
  * The SQL is fixed; the options only add validated filters. It runs as one
  * read-only `wrangler d1 execute` call. Wherever one install could weigh too
@@ -20,7 +21,7 @@
  * each install the same weight, rather than counting rows.
  */
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$/
 // The frame-rate buckets in the order of a `frames` array (src/lib/usage-summary.ts).
@@ -60,6 +61,7 @@ function parseArgs(argv) {
       if (!VERSION_PATTERN.test(options.version)) fail(`not a version: ${options.version}`)
     } else if (arg === '--help' || arg === '-h') {
       console.log('node scripts/usage-report.mjs [--remote | --preview] [--since 30d | YYYY-MM-DD] [--version x.y.z] [--include-unknown]')
+      console.log('  --include-unknown  also count versions with no release file, such as a branch build (0.6.0-12-g25e7a0f)')
       process.exit(0)
     } else fail(`unknown option ${arg}`)
   }
@@ -74,8 +76,27 @@ function sinceDate(text) {
   fail(`--since takes a number of days (30d) or a date (YYYY-MM-DD), not ${text}`)
 }
 
+/**
+ * The members of a stored session that the queries read as columns. The rest
+ * (the maps) are read from `payload_json`, the whole session.
+ */
+const SESSION_COLUMNS = [
+  'version', 'unknown_version', 'started', 'duration_s',
+  'os', 'gpu', 'cpu_cores', 'ram_gb', 'screen', 'ui_scale',
+]
+
+/**
+ * One row per session. `usage_batches` holds one row per request, with its
+ * sessions as a JSON array (`storedSession` in src/lib/endpoints/usage.ts).
+ * Kept short: every query repeats it, and Windows caps a command line at
+ * 32,767 characters.
+ */
+const SESSIONS = `SELECT install_hash, j.value AS payload_json, ${SESSION_COLUMNS.map(
+  (name) => `j.value->>'${name}' AS ${name}`,
+).join(', ')} FROM usage_batches, json_each(sessions_json) j`
+
 /** The WHERE clause every query shares. Values are validated above, then quoted. */
-function filterClause({ since, version, includeUnknown }) {
+export function filterClause({ since, version, includeUnknown }) {
   const quote = (text) => `'${text.replaceAll("'", "''")}'`
   const clauses = []
   if (!includeUnknown) clauses.push('unknown_version = 0')
@@ -85,8 +106,8 @@ function filterClause({ since, version, includeUnknown }) {
 }
 
 /** Every query, in report order, each selecting from `s`, the filtered sessions. */
-function queries(where) {
-  const s = `(SELECT * FROM usage_sessions WHERE ${where})`
+export function queries(where) {
+  const s = `(SELECT * FROM (${SESSIONS}) WHERE ${where})`
   // Each install's share of its frame time in each bucket, so every install weighs the same.
   const installShares = (groupBy) => `
     WITH per AS (
@@ -347,4 +368,4 @@ function main() {
   process.stdout.write(render(results, options))
 }
 
-main()
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main()
