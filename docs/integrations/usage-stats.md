@@ -33,7 +33,7 @@ The body is one batch, under **128 KB** (413 otherwise):
 | --- | --- | --- |
 | `schema` | must be `1` | |
 | `forgets` | at most **4** install ids | Each deletes every stored session of that install (see "Forgets"). May be empty or absent. |
-| `sessions` | at most **10** summaries | Oldest first. May be empty or absent. |
+| `sessions` | at most **10** summaries | Oldest first, all with the same `install_id`: a summary of a second install is `invalid`. May be empty or absent. |
 
 The game makes **one request a launch**, holding every queued forget and up to 10 queued summaries.
 The only other request is a batch of forgets alone, sent at once when the player withdraws.
@@ -127,20 +127,21 @@ A failure of the **whole request** is as in the crash contract, `{ "error": "...
    cannot spend it, and if its binding is ever missing the endpoint answers 503 rather than running
    uncapped. Counters are per Cloudflare location, so the cap is best effort.
 2. **Strict parse** of each item, as above.
-3. **One `D1.batch`** (one round trip, one transaction, in order): each forget's delete, then each
-   session's insert-if-absent. A unique index on (`install_hash`, `session_id`) makes a resend a
-   `duplicate`; the insert also checks the install's sessions stored today, so an install keeps at
-   most **50 a day**.
+3. **One row per request**, in `usage_batches`: the batch's stored sessions, as JSON. One read of
+   the install's rows from the last 8 days finds what it already sent (`duplicate`) and how many
+   sessions it stored today (at most **50 a day**; the rest are `capped`). Then one `D1.batch` (one
+   transaction, in order) runs each forget's delete, then the insert.
 4. **`unknown_version`** is set when the version has no release file, as for crash reports.
 5. **Never stored:** the IP, the country, the raw install id, a body. Nothing in the endpoint logs a
    body or an id.
 
-**The write budget.** D1 bills rows written, and each index entry is one more. A stored session
-writes 3 (the row and its two indexes), a crash report 4. On the Free plan (100,000 a day), the two
-site-wide caps at their limits write at most 43,200 (1,440 batches × 10 sessions × 3) and 28,800
-(7,200 crash reports × 4), 72,000 together. The rest covers forgets, the daily retention delete,
-the forms and votes. A real client sends one batch a launch, so the cap bites only on abuse; a
-batch it refuses stays queued in the game for a later launch.
+**The write budget.** D1 bills rows written, and each index entry is one more. A batch writes
+1, however many sessions it stores (the table has no index but its primary key), a crash report 2
+(the row and its index). On the Free plan (100,000 a day), the two site-wide caps at their limits
+write at most 1,440 (1,440 batches × 1) and 14,400 (7,200 crash reports × 2), 15,840 together. The
+rest covers forgets, the daily retention delete, the forms and votes. A real client sends one batch
+a launch, so the cap bites only on abuse; a batch it refuses stays queued in the game for a later
+launch.
 
 **Logs.** Workers Logs (`observability` in `wrangler.jsonc`) keeps an invocation log of every
 request for 7 days: the URL, the method, **the request headers** (so the client IP, in
@@ -183,20 +184,20 @@ database is not pruned.
   ones, `npx wrangler preview base-config secret put USAGE_SALT`). Without it the endpoint answers
   500 and stores nothing. **Never change it:** every install would become a new one, and a forget
   would no longer find the rows stored under the old salt.
-- Schema: `migrations/0003_usage_sessions.sql`.
+- Schema: `migrations/0003_usage_batches.sql`: one row per request, its sessions in `sessions_json`.
 - Code: `src/lib/endpoints/usage.ts` (the batch), `src/lib/usage-summary.ts` (the summary's parse),
   `src/lib/retention.ts` and `src/server.ts` (retention).
 - **The report:** `node scripts/usage-report.mjs [--remote | --preview] [--since 30d] [--version x.y.z] [--include-unknown]`
   prints Markdown: installs and returns by the week first seen, versions, machines, frame rates per
   mode and per GPU, load times, time per mode, feature use and the funnel, blocks placed, and
-  flight outcomes. It reads the local database by default; `node scripts/seed-usage-local.mjs`
-  fills that with made-up sessions (`--clear` removes them).
+  flight outcomes. A build from a branch (a version like `0.6.0-12-g25e7a0f`) has no release file,
+  so seeing a playtest's sessions takes `--include-unknown`. It reads the local database by
+  default; `node scripts/seed-usage-local.mjs` fills that with made-up sessions (`--clear` removes
+  them).
 - Smoke test with writes (a summary, then its forget, about a minute):
   `node scripts/smoke-api.mjs <preview url> --client-key <preview GAME_CLIENT_KEY>`.
-- Look at rows directly:
+- Look at rows directly (keep a query on one line: `npx` on Windows cuts it at the first newline):
 
 ```bash
-npx wrangler d1 execute voidmech-site --remote --command \
-  "SELECT version, COUNT(DISTINCT install_hash) installs, COUNT(*) sessions
-   FROM usage_sessions WHERE unknown_version = 0 GROUP BY version"
+npx wrangler d1 execute voidmech-site --remote --command "SELECT s.value->>'version' version, COUNT(DISTINCT install_hash) installs, COUNT(*) sessions FROM usage_batches, json_each(sessions_json) s WHERE s.value->>'unknown_version' = 0 GROUP BY 1"
 ```

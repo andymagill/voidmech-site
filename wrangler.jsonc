@@ -53,9 +53,9 @@
 		 * Site-wide write caps (not per IP; see guards.ts globalRateLimit). Sized so both,
 		 * at their caps, stay inside D1's Free plan allowance of 100,000 rows written a
 		 * day, where every index entry is one more row written:
-		 *   CRASH_LIMITER  5/min = 7,200 reports a day x 4 rows (row + 3 indexes) = 28,800
-		 *   USAGE_LIMITER  1/min = 1,440 batches a day x 10 sessions x 3 rows (row + 2 indexes) = 43,200
-		 * 72,000 in all, leaving room for forgets, the daily retention delete, forms and votes.
+		 *   CRASH_LIMITER  5/min = 7,200 reports a day x 2 rows (row + index) = 14,400
+		 *   USAGE_LIMITER  1/min = 1,440 batches a day x 1 row (no index) = 1,440
+		 * 15,840 in all, leaving room for forgets, the daily retention delete, forms and votes.
 		 * Counters are per Cloudflare location, so this is best effort, not an exact cap.
 		 */
 		{

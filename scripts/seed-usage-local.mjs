@@ -7,17 +7,16 @@
  *   node scripts/seed-usage-local.mjs           # adds 60 installs over the last 10 weeks
  *   node scripts/usage-report.mjs
  *
- * Local only: it never takes --remote. The rows are shaped like the contract's
- * example (docs/integrations/usage-session-v1.json) and tagged with an
+ * Local only: it never takes --remote. The rows are batches as the endpoint
+ * stores them (`storedSession` in src/lib/endpoints/usage.ts), tagged with an
  * install_hash starting `seed`, so `--clear` can remove exactly them.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const clear = process.argv.includes('--clear')
 const example = JSON.parse(readFileSync(new URL('../docs/integrations/usage-session-v1.json', import.meta.url), 'utf8'))
 
 // A small seeded generator, so every run makes the same data.
@@ -35,6 +34,8 @@ const GPUS = [
 ]
 const OSES = ['Windows 11 10.0.26100', 'Windows 10 10.0.19045']
 const SCREENS = ['1920x1080', '2560x1440', '1366x768', '3840x2160']
+/** The most sessions in one row, as when a few were queued before a launch. */
+const BATCH_SIZE = 3
 const VERSIONS = [['0.4.0', 0], ['0.5.0', 0], ['0.5.0-2-gabc1234', 1]]
 
 /** Seconds in each of the 9 buckets for `seconds` of play at a GPU `speed`. */
@@ -46,7 +47,8 @@ function buckets(seconds, speed) {
   return weights.map((weight) => Math.floor((seconds * 0.95 * weight) / total))
 }
 
-function session(now, installHash, gpu, speed, weeksAgo) {
+/** One made-up session, as an element of `sessions_json`. */
+function session(now, installHash, machine, speed, weeksAgo) {
   const started = new Date(now - weeksAgo * 7 * 86_400_000 - between(0, 6) * 86_400_000)
   started.setUTCMinutes(0, 0, 0)
   const duration = between(300, 7200)
@@ -56,7 +58,7 @@ function session(now, installHash, gpu, speed, weeksAgo) {
   const frames = Object.fromEntries(Object.entries(modes).map(([mode, seconds]) => [mode, buckets(seconds, mode === 'menu' ? speed + 0.5 : speed)]))
   const launched = random() < 0.8
   const [version, unknown] = pick(VERSIONS)
-  const payload = {
+  const maps = {
     modes,
     frames,
     loads: {
@@ -83,51 +85,74 @@ function session(now, installHash, gpu, speed, weeksAgo) {
       damage: launched ? { cannon: between(0, 8000), laser: between(0, 6000), railgun: between(0, 3000) } : {},
     },
   }
-  for (const load of Object.values(payload.loads)) {
+  for (const load of Object.values(maps.loads)) {
     load.total_ms = load.count * between(300, 4000 / speed)
     load.max_ms = load.count ? Math.min(load.total_ms, between(load.total_ms / load.count, (load.total_ms / load.count) * 1.6)) : 0
   }
   return {
-    install_hash: installHash,
     session_id: `seed-${installHash}-${started.getTime()}-${between(0, 1e9)}`,
+    schema: example.schema,
     version,
     unknown_version: unknown,
+    build: example.build,
+    platform: example.platform,
+    ...machine,
     started: started.toISOString(),
     duration_s: duration,
-    payload_json: JSON.stringify(payload),
+    ...maps,
   }
 }
 
-const quote = (value) => (typeof value === 'number' ? String(value) : `'${String(value).replaceAll("'", "''")}'`)
+const quote = (text) => `'${text.replaceAll("'", "''")}'`
 
-function seedSql() {
-  const now = Date.now()
-  const rows = []
+/** The made-up batches, one per row of `usage_batches`. */
+export function seedBatches(now = Date.now()) {
+  const batches = []
   for (let install = 0; install < 60; install++) {
     const hash = `seed${install.toString(16).padStart(4, '0')}${'0'.repeat(56)}`
     const [gpu, speed] = pick(GPUS)
     const machine = { os: pick(OSES), gpu, cpu_cores: pick([4, 6, 8, 12, 16]), ram_gb: pick([8, 16, 16, 32]), screen: pick(SCREENS), ui_scale: pick([1, 1, 1.25, 1.5]) }
     const firstWeek = between(0, 9)
-    const sessions = between(1, 8)
-    for (let n = 0; n < sessions; n++) {
+    const sessions = Array.from({ length: between(1, 8) }, (_, n) => {
       const weeksAgo = Math.max(0, firstWeek - (n === 0 ? 0 : between(0, firstWeek)))
-      rows.push({ ...session(now, hash, gpu, speed, weeksAgo), ...machine })
+      return session(now, hash, machine, speed, weeksAgo)
+    }).sort((a, b) => a.started.localeCompare(b.started))
+    for (let n = 0; n < sessions.length; n += BATCH_SIZE) {
+      batches.push({
+        install_hash: hash,
+        // Only has to differ within the install (the primary key): the report reads `started`.
+        received_at: new Date(now + n).toISOString(),
+        sessions: sessions.slice(n, n + BATCH_SIZE),
+      })
     }
   }
-  return rows
-    .map((row) => {
-      const values = [row.install_hash, row.session_id, example.schema, row.version, row.unknown_version, example.build, example.platform, row.os, row.gpu, row.cpu_cores, row.ram_gb, row.screen, row.ui_scale, row.started, row.duration_s, row.payload_json, new Date().toISOString()]
-      return `INSERT INTO usage_sessions (install_hash, session_id, schema, version, unknown_version, build, platform, os, gpu, cpu_cores, ram_gb, screen, ui_scale, started, duration_s, payload_json, created_at) VALUES (${values.map(quote).join(', ')});`
-    })
-    .join('\n')
+  return batches
 }
 
-const sql = clear ? "DELETE FROM usage_sessions WHERE install_hash LIKE 'seed%';" : seedSql()
-const dir = mkdtempSync(join(tmpdir(), 'vm-usage-seed-'))
-const file = join(dir, 'seed.sql')
-writeFileSync(file, sql)
-const wrangler = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url))
-const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'voidmech-site', '--local', '--file', file], { stdio: 'inherit' })
-rmSync(dir, { recursive: true, force: true })
-if (result.status === 0) console.log(clear ? 'Removed the seeded usage sessions.' : `Seeded ${sql.split('\n').length} usage sessions into the local database.`)
-process.exit(result.status ?? 1)
+export const seedSql = (batches) =>
+  batches
+    .map(
+      ({ install_hash, received_at, sessions }) =>
+        `INSERT INTO usage_batches (install_hash, received_at, sessions_json) VALUES (${[install_hash, received_at, JSON.stringify(sessions)].map(quote).join(', ')});`,
+    )
+    .join('\n')
+
+export const CLEAR_SQL = "DELETE FROM usage_batches WHERE install_hash LIKE 'seed%';"
+
+function main() {
+  const clear = process.argv.includes('--clear')
+  const batches = clear ? [] : seedBatches()
+  const dir = mkdtempSync(join(tmpdir(), 'vm-usage-seed-'))
+  const file = join(dir, 'seed.sql')
+  writeFileSync(file, clear ? CLEAR_SQL : seedSql(batches))
+  const wrangler = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url))
+  const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'voidmech-site', '--local', '--file', file], { stdio: 'inherit' })
+  rmSync(dir, { recursive: true, force: true })
+  if (result.status === 0) {
+    const sessions = batches.reduce((sum, batch) => sum + batch.sessions.length, 0)
+    console.log(clear ? 'Removed the seeded usage batches.' : `Seeded ${sessions} usage sessions, in ${batches.length} batches, into the local database.`)
+  }
+  process.exit(result.status ?? 1)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main()

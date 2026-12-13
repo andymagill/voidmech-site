@@ -251,11 +251,11 @@ validates strictly, computes the fingerprint itself, de-duplicates per install i
 install ids to forget and up to 10 session summaries (counters only: the machine, frame-rate
 buckets, time per mode, feature use, flight outcomes). `parse` checks the batch's shape (a 400 for
 the whole request) and parses each summary strictly in `usage-summary.ts`, so one bad summary is
-that item's `invalid`, not a failed request. `store` sends one `D1.batch`: the forgets' deletes
-first, then each session's insert-if-absent, which also enforces 50 sessions an install a day, and
-a lookup after each insert that tells `duplicate` from `capped`. The response is 200 with an
-outcome per item. Only `HMAC(USAGE_SALT, install_id)` is stored; the IP never is. The daily Cron
-Trigger (`scheduled` in `src/server.ts`) deletes batches that arrived over 12 months ago (`src/lib/retention.ts`).
+that item's `invalid`, not a failed request. `store` reads the install's recent rows once, to tell
+which sessions are a `duplicate` and which are over 50 an install a day (`capped`), then sends one
+`D1.batch`: the forgets' deletes first, then one row holding every session it stores. The response
+is 200 with an outcome per item. Only `HMAC(USAGE_SALT, install_id)` is stored; the IP never is.
+The daily Cron Trigger (`scheduled` in `src/server.ts`) deletes batches that arrived over 12 months ago (`src/lib/retention.ts`).
 `scripts/usage-report.mjs` reads them back as Markdown through `wrangler d1 execute`.
 
 **Abuse protection.** All free:
@@ -280,7 +280,7 @@ submission fail with 500.
 | --- | --- |
 | `submissions` | Newsletter, feedback and bug reports. Kind-specific extras in `metadata_json`. A partial unique index keeps one newsletter row per email; duplicates still return 201. |
 | `crash_reports` | Game crash reports, grouped by server-computed `fingerprint`; `install_hash` is a hash of the game's random install id; `unknown_version = 1` when the version has no release file. At most one row per install + fingerprint per 24 h. |
-| `usage_sessions` | Usage stats: one row per play session. `install_hash` is an HMAC of the game's random install id under `USAGE_SALT`; the machine columns, `started` (the hour, UTC) and `duration_s` are columns, the maps are `payload_json`. A unique index on (`install_hash`, `session_id`) makes a resend a duplicate; an index on `started` serves the report and the 12-month retention delete. No `AUTOINCREMENT` and no other index: each is a row written. |
+| `usage_batches` | Usage stats: one row per request, its 1 to 10 sessions a JSON array in `sessions_json` (read them with `json_each`, as `scripts/usage-report.mjs` does). `install_hash` is an HMAC of the game's random install id under `USAGE_SALT`; `received_at` is when the batch arrived, which the 12-month retention delete goes by. The primary key (`install_hash`, `received_at`) is the table itself (`WITHOUT ROWID`) and there is no other index, so a batch is one row written. |
 | `votes` | Roadmap votes (one row per vote); `voter_hash` is an HMAC of the voter's network + poll id. See "Community voting". |
 
 ## Configuration notes
