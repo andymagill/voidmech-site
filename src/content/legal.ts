@@ -7,6 +7,7 @@
  * - usage stats: docs/integrations/usage-stats.md (the list under "What is in
  *   a summary" is the contract's list);
  * - crash reports: docs/integrations/crash-reports.md;
+ * - player accounts: the game repo's backend/docs/identity.md (its "What is kept");
  * - forms and votes: src/lib/endpoints/;
  * - retention: src/lib/retention.ts (12 months; newsletter addresses until removed);
  * - request logs: `observability` in wrangler.jsonc (Workers Logs, 7 days).
@@ -61,6 +62,10 @@ export const legalContactEmail = 'privacy@voidmech.com'
 const email = { text: legalContactEmail, href: `mailto:${legalContactEmail}` } as const
 const toPrivacy = { text: 'privacy policy', to: '/privacy' } as const
 const toTerms = { text: 'terms', to: '/terms' } as const
+const itchPrivacy = {
+  text: 'itch.io’s privacy policy',
+  href: 'https://itch.io/docs/legal/privacy-policy',
+} as const
 const cloudflarePrivacy = {
   text: 'Cloudflare’s privacy policy',
   href: 'https://www.cloudflare.com/privacypolicy/',
@@ -71,8 +76,8 @@ export const privacyPolicy: LegalDocument = {
   title: 'Privacy policy',
   description:
     'What the VoidMech game and website send and keep, why, where, for how long, and how to have it deleted.',
-  version: 1,
-  date: '2026-12-10',
+  version: 2,
+  date: '2026-12-24',
   intro: [
     'VoidMech is a game in alpha, and this is its website. This policy says what the game and the site send and keep about you, why, where it is kept, for how long, and how to have it deleted.',
     [
@@ -84,8 +89,9 @@ export const privacyPolicy: LegalDocument = {
       list: [
         'The game sends nothing about you unless you turn on Send usage stats. It asks once, and the answer never changes what you can play.',
         'The site keeps what you type into its forms, a pseudonymous mark against each vote, and its host’s request logs for 7 days.',
+        'If you sign in with itch.io, your player account keeps your itch.io user id and when you used it, and nothing else about you.',
         'There are no adverts, no tracking cookies and no third-party analytics, and nothing is sold or shared for marketing.',
-        'Everything is deleted after 12 months at most, except a newsletter address, which is kept until you ask us to remove it.',
+        'Everything is deleted after 12 months at most, except a newsletter address and a player account, each kept until you ask us to remove it.',
       ],
     },
   ],
@@ -146,6 +152,46 @@ export const privacyPolicy: LegalDocument = {
       blocks: [
         'The game does not send crash reports yet. When a version does, it will ask for your permission separately from the usage stats, and this policy will say so in a new version.',
         'A crash report will hold the game’s version and build, the platform, the operating system, the graphics card’s name, the error and where in the game’s code it happened, and the end of the game’s log, with your user folder’s name taken out on your computer before it is sent. It carries a hash of a random install id, so repeats of one crash can be grouped, and nothing else that identifies you. The legal basis will be your consent. We keep a report for 12 months, and you can ask us to delete yours at any time.',
+      ],
+    },
+    {
+      id: 'accounts',
+      title: 'Player accounts',
+      blocks: [
+        'A player account is for VoidMech’s multiplayer, which is being built: it tells the game’s servers which player is which. The game does not sign in yet. Today you can sign in only on our sign-in page, and only with your itch.io account.',
+      ],
+      subsections: [
+        {
+          title: 'What is kept',
+          blocks: [
+            {
+              list: [
+                'Your account: an id we make for it, your itch.io user id, the time it was made and the time you last signed in or got a join token.',
+                'Each sign-in: a hash of its secret and the time it ends, 30 days after you sign in. The secret itself is kept only by your browser, in its local storage, with your account id, until you sign out.',
+                'Join tokens: a short-lived signed note of your account id, which a game server checks to know it is you. Each lasts an hour, and we do not store them.',
+              ],
+            },
+            'An account never holds your itch.io username, your email address or your password. When you sign in, itch.io gives us a key to read your public profile; we use it once, to read your user id, and do not keep it.',
+          ],
+        },
+        {
+          title: 'Signing in with itch.io',
+          blocks: [
+            [
+              'You sign in on itch.io’s own page, which asks you to let VoidMech see your public profile; itch.io then tells us your user id. What itch.io does with your data is in ',
+              itchPrivacy,
+              '. You can take VoidMech’s access away at any time in your itch.io account’s settings.',
+            ],
+            'We use your account only to know which player you are in the game’s multiplayer. The legal basis is giving you the account you asked for. Like every request to the site, each sign-in request is in our host’s request logs for 7 days, with your IP address (see Visiting the site), but the address is never stored with your account.',
+          ],
+        },
+        {
+          title: 'Deleting it',
+          blocks: [
+            'Signing out ends the sign-in at once. A sign-in that has ended is deleted within a day.',
+            ['To delete your account, email ', email, ' with your account id, which the sign-in page shows, and we will delete it and its sign-ins.'],
+          ],
+        },
       ],
     },
     {
