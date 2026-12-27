@@ -404,16 +404,16 @@ describe('heading outline', () => {
       expectValidOutline()
       expect(screen.getByText(/Current build/)).toBeTruthy()
       expect(screen.getByText(/Download at your own discretion/)).toBeTruthy()
-      expect(screen.getByText('VoidMech 9.9.9-test is the current alpha build for Windows.')).toBeTruthy()
     })
 
     it('offers the latest version on itch.io from every release page', async () => {
       await renderPage('/releases/9.9.8-test', ReleaseRoute, '/releases/$version')
 
       expectValidOutline()
-      const callout = screen.getByRole('complementary', { name: 'Download the latest version' })
-      expect(within(callout).getByText(/9\.9\.8-test is an older build/)).toBeTruthy()
-      const link = within(callout).getByRole('link', { name: 'Download 9.9.9-test on itch.io' })
+      const nav = screen.getByRole('navigation', { name: 'Other releases' })
+      const callout = within(nav).getByRole('region', { name: 'Download the latest version' })
+      expect(callout.textContent).not.toMatch(/9\.9\.\d-test/)
+      const link = within(callout).getByRole('link', { name: 'Download on itch.io' })
       expect(link.getAttribute('href')).toBe(siteLinks.itch)
     })
   })
