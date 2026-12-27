@@ -3,7 +3,7 @@ import { alphaNoticeText } from '#/components/AlphaNotice'
 import { Markdown } from '#/components/Markdown'
 import { buttonVariants } from '#/components/ui/button'
 import { SectionHeading } from '#/components/ui/section-heading'
-import { releaseAnnouncements, releasePage } from '#/content/site-content'
+import { releaseAnnouncements, releasePage, siteLinks } from '#/content/site-content'
 import { releaseIndex, releasePath, releases } from '#/lib/releases'
 import { pageHead, releaseJsonLd } from '#/lib/seo'
 import { cn } from '#/lib/utils'
@@ -25,6 +25,7 @@ export const Route = createFileRoute('/releases/$version')({
     return {
       release,
       isLatest: index === 0,
+      latest: releases[0],
       newer: releases[index - 1] as (typeof releases)[number] | undefined,
       older: releases[index + 1] as (typeof releases)[number] | undefined,
     }
@@ -49,7 +50,7 @@ const navLinkClass =
   'flex flex-col gap-1 border border-[var(--vm-slate)] bg-vm-surface-soft p-4 no-underline hover:border-[var(--vm-cyan)]'
 
 function ReleasePage() {
-  const { release, isLatest, newer, older } = Route.useLoaderData()
+  const { release, isLatest, latest, newer, older } = Route.useLoaderData()
   const releaseAnnouncement = releaseAnnouncements[release.version as keyof typeof releaseAnnouncements]
 
   return (
@@ -80,11 +81,25 @@ function ReleasePage() {
         <div className="mt-6 max-w-3xl">
           <Markdown source={release.body} headingLevel={2} />
         </div>
-        {isLatest && (
-          <p className="mt-8 max-w-3xl border-l-2 border-[var(--vm-orange)] pl-3 text-sm leading-7 text-[var(--vm-orange)]">
+        <aside
+          aria-labelledby="download-latest-title"
+          className="mt-8 max-w-3xl border border-[var(--vm-cyan)] bg-vm-surface-soft p-5 md:p-6"
+        >
+          <h2 id="download-latest-title" className="vm-kicker m-0">
+            {releasePage.download.title}
+          </h2>
+          <p className="mt-3 text-base leading-7 text-[var(--vm-white)]">
+            {isLatest
+              ? releasePage.download.current(release.version)
+              : releasePage.download.outdated(release.version, latest.version)}
+          </p>
+          <p className="mt-3 border-l-2 border-[var(--vm-orange)] pl-3 text-sm leading-7 text-[var(--vm-orange)]">
             {alphaNoticeText} Download at your own discretion.
           </p>
-        )}
+          <a href={siteLinks.itch} target="_blank" rel="noreferrer" className={cn(buttonVariants(), 'mt-5')}>
+            {releasePage.download.cta(latest.version)}
+          </a>
+        </aside>
         <div className="mt-6 flex flex-wrap gap-3">
           {releaseAnnouncement?.reddit && (
             <a

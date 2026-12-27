@@ -404,6 +404,14 @@ export const releasePage = {
   latestBadge: 'Current build',
   newer: 'Newer',
   older: 'Older',
+  /** Callout under the notes, on every release page: the newest build on itch.io. */
+  download: {
+    title: 'Download the latest version',
+    current: (version: string) => `VoidMech ${version} is the current alpha build for Windows.`,
+    outdated: (version: string, latest: string) =>
+      `${version} is an older build. The current alpha for Windows is ${latest}.`,
+    cta: (latest: string) => `Download ${latest} on itch.io`,
+  },
 }
 
 /** The roadmap has no visible hero; this is its screen-reader-only h1. */

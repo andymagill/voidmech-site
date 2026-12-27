@@ -12,7 +12,7 @@ import {
 import Header from '#/components/Header'
 import { installTurnstile } from '#/test/turnstile'
 import type { Poll } from '#/content/polls'
-import { hangarShips, mechanics } from '#/content/site-content'
+import { hangarShips, mechanics, siteLinks } from '#/content/site-content'
 import type { Release } from '#/lib/releases'
 import { Route as IndexRoute } from './index'
 import { Route as RoadmapRoute } from './roadmap'
@@ -404,6 +404,17 @@ describe('heading outline', () => {
       expectValidOutline()
       expect(screen.getByText(/Current build/)).toBeTruthy()
       expect(screen.getByText(/Download at your own discretion/)).toBeTruthy()
+      expect(screen.getByText('VoidMech 9.9.9-test is the current alpha build for Windows.')).toBeTruthy()
+    })
+
+    it('offers the latest version on itch.io from every release page', async () => {
+      await renderPage('/releases/9.9.8-test', ReleaseRoute, '/releases/$version')
+
+      expectValidOutline()
+      const callout = screen.getByRole('complementary', { name: 'Download the latest version' })
+      expect(within(callout).getByText(/9\.9\.8-test is an older build/)).toBeTruthy()
+      const link = within(callout).getByRole('link', { name: 'Download 9.9.9-test on itch.io' })
+      expect(link.getAttribute('href')).toBe(siteLinks.itch)
     })
   })
 })
